@@ -25,39 +25,72 @@ export async function processReadingEvent(event, clients = defaultClients(), env
   const devicesTable = env.DEVICES_TABLE || DEVICES_TABLE;
   const snsTopicArn = env.SNS_TOPIC_ARN || SNS_TOPIC_ARN;
 
-  if (!event || !event.deviceId) {
+  if (!event || (!event.deviceId && !event.topicDeviceId)) {
     throw new Error('Incoming payload is missing required field: deviceId');
   }
 
-  // 1) Load device configuration & alert state
-  const existing = await clients.ddb.send(
-    new GetCommand({
-      TableName: devicesTable,
-      Key: { deviceId: event.deviceId },
-    })
-  );
+  // Reject cross-device spoofing if IoT Rule injected topic(2) AS topicDeviceId
+  if (event.topicDeviceId && event.deviceId && event.deviceId !== event.topicDeviceId) {
+    throw new Error(
+      `Security mismatch: payload deviceId "${event.deviceId}" does not match MQTT topic device "${event.topicDeviceId}"`
+    );
+  }
 
-  const prevState = existing.Item || createInitialDeviceState(event.deviceId);
+  const deviceId = event.topicDeviceId || event.deviceId;
+  const normalizedEvent = { ...event, deviceId };
+  const receivedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-  // 2) Evaluate reading with shared CryoPulse state machine
-  const result = evaluateReading(prevState, event);
-
-  // 3) Save reading to history table (including buffered/late readings)
-  await clients.ddb.send(
-    new PutCommand({
-      TableName: readingsTable,
-      Item: result.savedRecord,
-    })
-  );
-
-  // 4) Persist updated device state (skip overwrite if buffered-only reading)
-  if (!result.skippedLiveChecks) {
-    await clients.ddb.send(
-      new PutCommand({
+  // 1) Load device configuration & alert state (retry once on optimistic-lock collision)
+  let result;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const existing = await clients.ddb.send(
+      new GetCommand({
         TableName: devicesTable,
-        Item: result.nextState,
+        Key: { deviceId },
       })
     );
+
+    const prevItem = existing.Item;
+    const prevVersion = Number.isInteger(prevItem?.version) ? prevItem.version : null;
+    const prevState = prevItem || createInitialDeviceState(deviceId);
+
+    // 2) Evaluate reading with shared CryoPulse state machine
+    result = evaluateReading(prevState, normalizedEvent, { receivedAt });
+
+    // 3) Save reading to history table (including buffered/late readings)
+    if (attempt === 0) {
+      await clients.ddb.send(
+        new PutCommand({
+          TableName: readingsTable,
+          Item: result.savedRecord,
+        })
+      );
+    }
+
+    // 4) Persist updated device state with optimistic-lock condition (prevents race with check-offline)
+    if (result.skippedLiveChecks) break;
+
+    const putParams = {
+      TableName: devicesTable,
+      Item: result.nextState,
+      ...(prevVersion === null
+        ? { ConditionExpression: 'attribute_not_exists(deviceId) OR attribute_not_exists(version)' }
+        : {
+            ConditionExpression: 'version = :prevVersion',
+            ExpressionAttributeValues: { ':prevVersion': prevVersion },
+          }),
+    };
+
+    try {
+      await clients.ddb.send(new PutCommand(putParams));
+      break;
+    } catch (err) {
+      if (err?.name === 'ConditionalCheckFailedException' && attempt === 0) {
+        console.warn(`Concurrent state update detected for ${deviceId}; retrying once.`);
+        continue;
+      }
+      throw err;
+    }
   }
 
   // 5) Publish any raised alerts to SNS (one email per incident)
@@ -75,7 +108,7 @@ export async function processReadingEvent(event, clients = defaultClients(), env
 
   return {
     ok: true,
-    deviceId: event.deviceId,
+    deviceId,
     savedRecord: result.savedRecord,
     alertState: result.nextState.alertState,
     alertsSent: result.alerts.length,

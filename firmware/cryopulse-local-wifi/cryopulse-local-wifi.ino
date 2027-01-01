@@ -72,10 +72,11 @@ bool isValidTemp(float t) {
 
 void getUtcIso(char* out, size_t outSize) {
   struct tm timeinfo;
-  if (getLocalTime(&timeinfo, 200)) {
+  // Return empty string until NTP syncs past year 2020 so the server assigns its real UTC time
+  if (getLocalTime(&timeinfo, 200) && (timeinfo.tm_year + 1900) >= 2020) {
     strftime(out, outSize, "%Y-%m-%dT%H:%M:%SZ", &timeinfo);
   } else {
-    snprintf(out, outSize, "1970-01-01T00:00:00Z");
+    out[0] = '\0';
   }
 }
 

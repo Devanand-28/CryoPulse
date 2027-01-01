@@ -35,15 +35,31 @@ export async function runOfflineCheck(
   const alertsRaised = [];
 
   for (const device of items) {
+    const prevVersion = Number.isInteger(device.version) ? device.version : null;
     const { nextState, alert } = evaluateOffline(device, nowIso);
     if (!alert) continue;
 
-    await clients.ddb.send(
-      new PutCommand({
-        TableName: devicesTable,
-        Item: nextState,
-      })
-    );
+    // Conditional write prevents overwriting a live reading that arrived during the Scan
+    const putParams = {
+      TableName: devicesTable,
+      Item: nextState,
+      ...(prevVersion === null
+        ? { ConditionExpression: 'attribute_not_exists(version)' }
+        : {
+            ConditionExpression: 'version = :prevVersion',
+            ExpressionAttributeValues: { ':prevVersion': prevVersion },
+          }),
+    };
+
+    try {
+      await clients.ddb.send(new PutCommand(putParams));
+    } catch (err) {
+      if (err?.name === 'ConditionalCheckFailedException') {
+        console.log(`Skipped OFFLINE write for ${device.deviceId}: newer reading arrived concurrently.`);
+        continue;
+      }
+      throw err;
+    }
 
     if (snsTopicArn) {
       await clients.sns.send(

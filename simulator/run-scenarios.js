@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   createInitialDeviceState,
   evaluateOffline,
@@ -131,6 +132,47 @@ function run() {
     assert.deepEqual(p1.alerts.map((a) => a.type), ['POWER_CUT']);
     assert.equal(p2.alerts.length, 0);
     assert.deepEqual(p3.alerts.map((a) => a.type), ['POWER_RESTORED']);
+  });
+
+  test('9. Partial device row missing maxTempC/minTempC still applies defaults and alerts', () => {
+    const partialState = { deviceId: 'shop01' };
+    const r1 = evaluateReading(partialState, { deviceId: 'shop01', time: atMin(baseMs, 0), tempC: 11.0 });
+    const r2 = evaluateReading(r1.nextState, { deviceId: 'shop01', time: atMin(baseMs, 11), tempC: 11.5 });
+    assert.equal(r1.alerts.length, 0);
+    assert.deepEqual(r2.alerts.map((a) => a.type), ['HIGH']);
+  });
+
+  test('10. Unsynced ESP32 1970 timestamp is replaced by server receivedAt', () => {
+    const receivedAt = atMin(baseMs, 0);
+    const res = evaluateReading(createInitialDeviceState('shop01'), {
+      deviceId: 'shop01',
+      time: '1970-01-01T00:00:00Z',
+      tempC: 4.5,
+    }, { receivedAt });
+    assert.equal(res.savedRecord.time, receivedAt);
+    assert.equal(res.savedRecord.timeCorrected, true);
+    assert.equal(res.nextState.lastSeen, receivedAt);
+    assert.equal(evaluateOffline(res.nextState, atMin(baseMs, 2)).alert, null);
+  });
+
+  test('11. Reconnecting from OFFLINE while still warm does NOT fire duplicate HIGH immediately', () => {
+    let state = createInitialDeviceState('shop01');
+    state = evaluateReading(state, { deviceId: 'shop01', time: atMin(baseMs, 0), tempC: 12.0 }).nextState;
+    state = evaluateReading(state, { deviceId: 'shop01', time: atMin(baseMs, 10), tempC: 12.2 }).nextState;
+    assert.equal(state.alertState, 'HIGH');
+
+    const off = evaluateOffline(state, atMin(baseMs, 16));
+    assert.equal(off.alert?.type, 'OFFLINE');
+
+    const reconnect = evaluateReading(off.nextState, { deviceId: 'shop01', time: atMin(baseMs, 17), tempC: 12.5 });
+    assert.deepEqual(reconnect.alerts.map((a) => a.type), ['RECOVERY']);
+    assert.equal(reconnect.nextState.breachStartTime, atMin(baseMs, 17));
+  });
+
+  test('12. lambda/alert-engine-core.js stays byte-for-byte synced with simulator/alert-engine.js', () => {
+    const simSrc = fs.readFileSync('simulator/alert-engine.js', 'utf8');
+    const lamSrc = fs.readFileSync('lambda/alert-engine-core.js', 'utf8');
+    assert.equal(lamSrc, simSrc, 'Re-copy simulator/alert-engine.js to lambda/alert-engine-core.js!');
   });
 
   console.log(`\nAll ${results.length}/${results.length} CryoPulse scenarios passed.`);

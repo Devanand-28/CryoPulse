@@ -930,7 +930,7 @@
         <button class="orb-node" style="left: 48%; top: 11%; animation-delay: 2.1s;" data-node="lambda" onclick="selectNode('lambda')">
           <span class="node-ico">λ</span>
           <span>Lambda Check</span>
-          <span class="node-pill p-indigo">10m rule</span>
+          <span class="node-pill p-indigo" id="lambdaNodeBadge">10m rule</span>
         </button>
 
         <button class="orb-node selected" style="left: 31%; top: 61%; animation-delay: 0.7s;" data-node="probe" onclick="selectNode('probe')">
@@ -1424,6 +1424,7 @@
 
       document.getElementById('dbNodeBadge').textContent = `${data.readings.length} rows`;
       document.getElementById('snsNodeBadge').textContent = `${data.alerts.length} sent`;
+      document.getElementById('lambdaNodeBadge').textContent = `${cfg.breachDelayMin}m rule`;
 
       const bell = document.getElementById('bellBadge');
       bell.textContent = data.alerts.length;

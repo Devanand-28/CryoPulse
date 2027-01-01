@@ -27,6 +27,40 @@ function minutesBetween(startIso, endIso) {
   return (Date.parse(endIso) - Date.parse(startIso)) / 60000;
 }
 
+const MIN_VALID_EPOCH_MS = Date.parse('2020-01-01T00:00:00Z');
+
+/**
+ * Ensures incoming timestamps are valid UTC ISO strings >= 2020-01-01.
+ * Prevents unsynced ESP32 NTP clocks ("1970-01-01T00:00:00Z") from
+ * corrupting DynamoDB sort keys or triggering false 57-year OFFLINE alerts.
+ */
+export function normalizeReadingTime(rawTime, receivedAt = new Date().toISOString()) {
+  if (typeof rawTime !== 'string' || !rawTime.trim()) {
+    return { time: receivedAt, corrected: true };
+  }
+  const parsed = Date.parse(rawTime);
+  if (Number.isNaN(parsed) || parsed < MIN_VALID_EPOCH_MS) {
+    return { time: receivedAt, corrected: true };
+  }
+  return { time: new Date(parsed).toISOString().replace(/\.\d{3}Z$/, 'Z'), corrected: false };
+}
+
+function hydrateState(deviceId, prevState) {
+  const base = createInitialDeviceState(deviceId);
+  if (!prevState) return base;
+  return {
+    ...base,
+    ...prevState,
+    deviceId: prevState.deviceId || deviceId,
+    minTempC: Number.isFinite(Number(prevState.minTempC)) ? Number(prevState.minTempC) : base.minTempC,
+    maxTempC: Number.isFinite(Number(prevState.maxTempC)) ? Number(prevState.maxTempC) : base.maxTempC,
+    breachDelayMin: Number.isFinite(Number(prevState.breachDelayMin)) ? Number(prevState.breachDelayMin) : base.breachDelayMin,
+    stillUnsafeMin: Number.isFinite(Number(prevState.stillUnsafeMin)) ? Number(prevState.stillUnsafeMin) : base.stillUnsafeMin,
+    offlineAfterMin: Number.isFinite(Number(prevState.offlineAfterMin)) ? Number(prevState.offlineAfterMin) : base.offlineAfterMin,
+    version: Number.isInteger(prevState.version) ? prevState.version : 0,
+  };
+}
+
 export function createInitialDeviceState(deviceId, overrides = {}) {
   return {
     deviceId,
@@ -36,6 +70,7 @@ export function createInitialDeviceState(deviceId, overrides = {}) {
     stillUnsafeMin: overrides.stillUnsafeMin ?? DEFAULT_DEVICE_CONFIG.stillUnsafeMin,
     offlineAfterMin: overrides.offlineAfterMin ?? DEFAULT_DEVICE_CONFIG.offlineAfterMin,
     lastSeen: null,
+    lastServerSeen: null,
     lastTempC: null,
     alertState: 'NORMAL', // NORMAL | HIGH | LOW | SENSOR_FAULT | OFFLINE
     breachType: null, // HIGH | LOW | null
@@ -43,6 +78,7 @@ export function createInitialDeviceState(deviceId, overrides = {}) {
     alertSentAt: null,
     stillUnsafeSent: false,
     onBatteryAlertSent: false,
+    version: 0,
   };
 }
 
@@ -59,16 +95,19 @@ export function createInitialDeviceState(deviceId, overrides = {}) {
  * - Recovery sends an all-clear when temperature returns within [minTempC, maxTempC].
  * - Power cut (onBattery: true) sends one alert until mains power returns.
  */
-export function evaluateReading(prevState, rawReading) {
+export function evaluateReading(prevState, rawReading, options = {}) {
+  const receivedAt = options.receivedAt || new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const deviceId = rawReading.deviceId || prevState?.deviceId || 'unknown';
-  const state = prevState ? { ...prevState } : createInitialDeviceState(deviceId);
-  const time = rawReading.time || new Date().toISOString();
+  const state = hydrateState(deviceId, prevState);
+  const { time, corrected: timeCorrected } = normalizeReadingTime(rawReading.time, receivedAt);
   const buffered = Boolean(rawReading.buffered);
   const valid = isValidReading(rawReading);
 
   const savedRecord = {
     deviceId,
     time,
+    receivedAt,
+    timeCorrected,
     tempC: typeof rawReading.tempC === 'number' ? Number(rawReading.tempC.toFixed(2)) : null,
     buffered,
     sensorOk: valid,
@@ -86,6 +125,8 @@ export function evaluateReading(prevState, rawReading) {
 
   const wasOffline = state.alertState === 'OFFLINE';
   state.lastSeen = time;
+  state.lastServerSeen = receivedAt;
+  state.version += 1;
 
   // Power cut tracking (optional mains-detect circuit)
   if (savedRecord.onBattery && !state.onBatteryAlertSent) {
@@ -108,9 +149,12 @@ export function evaluateReading(prevState, rawReading) {
     });
   }
 
-  // If device came back from OFFLINE, clear OFFLINE state
+  // If device came back from OFFLINE, clear OFFLINE state and reset breach timer
+  // so reconnecting does not emit both BACK ONLINE and an instant duplicate HIGH/LOW alert.
   if (wasOffline) {
     state.alertState = 'NORMAL';
+    state.breachType = null;
+    state.breachStartTime = null;
     state.alertSentAt = null;
     state.stillUnsafeSent = false;
     alerts.push({
@@ -239,13 +283,14 @@ export function evaluateOffline(prevState, nowIso = new Date().toISOString()) {
     return { nextState: prevState, alert: null };
   }
 
-  const state = { ...prevState };
+  const state = hydrateState(prevState.deviceId || 'unknown', prevState);
   const silentMin = minutesBetween(state.lastSeen, nowIso);
 
   if (silentMin >= state.offlineAfterMin && state.alertState !== 'OFFLINE') {
     state.alertState = 'OFFLINE';
     state.alertSentAt = nowIso;
     state.stillUnsafeSent = false;
+    state.version += 1;
     return {
       nextState: state,
       alert: {

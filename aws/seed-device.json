@@ -8,5 +8,6 @@
   "offlineAfterMin": { "N": "5" },
   "alertState": { "S": "NORMAL" },
   "stillUnsafeSent": { "BOOL": false },
-  "onBatteryAlertSent": { "BOOL": false }
+  "onBatteryAlertSent": { "BOOL": false },
+  "version": { "N": "0" }
 }
