@@ -39,15 +39,18 @@ const int MAX_BUFFER = 60;
 
 struct BufferedReading {
   char timeIso[25];
+  unsigned long uptimeSec;
   float tempC;
   bool sensorOk;
   bool onBattery;
   bool doorOpen;
+  bool overflowFlag;
 };
 
 BufferedReading offlineBuffer[MAX_BUFFER];
 int bufferHead = 0;
 int bufferCount = 0;
+bool bufferOverflowed = false;
 
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature sensors(&oneWire);
@@ -66,15 +69,36 @@ void getUtcIso(char* out, size_t outSize) {
   }
 }
 
+void resolveReadingTime(const BufferedReading& r, char* out, size_t outSize) {
+  if (r.timeIso[0] != '\0') {
+    snprintf(out, outSize, "%s", r.timeIso);
+    return;
+  }
+  // Reconstruct outage time using uptime delta once NTP syncs
+  time_t nowSec = time(nullptr);
+  if (nowSec > 1577836800) {
+    unsigned long currentUp = millis() / 1000UL;
+    unsigned long ageSec = (currentUp >= r.uptimeSec) ? (currentUp - r.uptimeSec) : 0;
+    time_t estSec = nowSec - (time_t)ageSec;
+    struct tm timeinfo;
+    gmtime_r(&estSec, &timeinfo);
+    strftime(out, outSize, "%Y-%m-%dT%H:%M:%SZ", &timeinfo);
+  } else {
+    out[0] = '\0';
+  }
+}
+
 void bufferReading(const BufferedReading& r) {
   int idx;
   if (bufferCount < MAX_BUFFER) {
     idx = (bufferHead + bufferCount) % MAX_BUFFER;
     bufferCount++;
   } else {
-    // Buffer full: overwrite oldest reading
+    // Buffer full: overwrite oldest reading and flag overflow for cloud visibility
     idx = bufferHead;
     bufferHead = (bufferHead + 1) % MAX_BUFFER;
+    bufferOverflowed = true;
+    Serial.println("[BUFFER] FULL — oldest reading dropped (overflow flag set).");
   }
   offlineBuffer[idx] = r;
   Serial.print("[BUFFER] Stored reading offline. Count=");
@@ -82,34 +106,27 @@ void bufferReading(const BufferedReading& r) {
 }
 
 bool publishReading(const BufferedReading& r, bool isBuffered) {
-  char payload[256];
-  if (r.sensorOk) {
-    snprintf(
-      payload,
-      sizeof(payload),
-      "{\"deviceId\":\"%s\",\"time\":\"%s\",\"tempC\":%.2f,\"buffered\":%s,\"sensorOk\":true,\"onBattery\":%s,\"doorOpen\":%s,\"simulated\":false}",
-      DEVICE_ID,
-      r.timeIso,
-      r.tempC,
-      isBuffered ? "true" : "false",
-      r.onBattery ? "true" : "false",
-      r.doorOpen ? "true" : "false"
-    );
-  } else {
-    snprintf(
-      payload,
-      sizeof(payload),
-      "{\"deviceId\":\"%s\",\"time\":\"%s\",\"tempC\":%.2f,\"buffered\":%s,\"sensorOk\":false,\"onBattery\":%s,\"doorOpen\":%s,\"simulated\":false}",
-      DEVICE_ID,
-      r.timeIso,
-      r.tempC,
-      isBuffered ? "true" : "false",
-      r.onBattery ? "true" : "false",
-      r.doorOpen ? "true" : "false"
-    );
-  }
+  char timeOut[25];
+  resolveReadingTime(r, timeOut, sizeof(timeOut));
+  char payload[320];
+  snprintf(
+    payload,
+    sizeof(payload),
+    "{\"deviceId\":\"%s\",\"time\":\"%s\",\"tempC\":%.2f,\"buffered\":%s,\"sensorOk\":%s,\"bufferOverflow\":%s,\"onBattery\":%s,\"doorOpen\":%s,\"simulated\":false}",
+    DEVICE_ID,
+    timeOut,
+    r.tempC,
+    isBuffered ? "true" : "false",
+    r.sensorOk ? "true" : "false",
+    (r.overflowFlag || bufferOverflowed) ? "true" : "false",
+    r.onBattery ? "true" : "false",
+    r.doorOpen ? "true" : "false"
+  );
 
   bool ok = mqtt.publish(IOT_TOPIC, payload, false);
+  if (ok && !isBuffered) {
+    bufferOverflowed = false;
+  }
   Serial.print(ok ? "[MQTT SENT] " : "[MQTT FAIL] ");
   Serial.println(payload);
   return ok;
@@ -155,22 +172,20 @@ bool ensureMqtt() {
   return false;
 }
 
-void flushBuffer() {
-  while (bufferCount > 0 && mqtt.connected()) {
-    BufferedReading r = offlineBuffer[bufferHead];
-    if (publishReading(r, true)) {
-      bufferHead = (bufferHead + 1) % MAX_BUFFER;
-      bufferCount--;
-      delay(200);
-    } else {
-      break;
-    }
+// Non-blocking: publishes at most 1 buffered reading per loop() tick so mqtt.loop() stays healthy
+void flushOneBuffered() {
+  if (bufferCount == 0 || !mqtt.connected()) return;
+  BufferedReading r = offlineBuffer[bufferHead];
+  if (publishReading(r, true)) {
+    bufferHead = (bufferHead + 1) % MAX_BUFFER;
+    bufferCount--;
   }
 }
 
 BufferedReading takeReading() {
   BufferedReading r;
   getUtcIso(r.timeIso, sizeof(r.timeIso));
+  r.uptimeSec = millis() / 1000UL;
 
   sensors.requestTemperatures();
   float t = sensors.getTempCByIndex(0);
@@ -178,6 +193,7 @@ BufferedReading takeReading() {
   r.sensorOk = (t != DEVICE_DISCONNECTED_C && t != -127.0f && t != 85.0f && t > -55.0f && t < 125.0f);
   r.doorOpen = ENABLE_DOOR_SWITCH ? (digitalRead(DOOR_SWITCH_PIN) == HIGH) : false;
   r.onBattery = ENABLE_MAINS_DETECT ? (digitalRead(MAINS_DETECT_PIN) == LOW) : false;
+  r.overflowFlag = bufferOverflowed;
   return r;
 }
 
@@ -215,7 +231,7 @@ void loop() {
       ensureMqtt();
     } else {
       mqtt.loop();
-      flushBuffer();
+      flushOneBuffered();
     }
   } else {
     ensureWiFi();
@@ -226,7 +242,6 @@ void loop() {
     BufferedReading r = takeReading();
 
     if (mqtt.connected()) {
-      flushBuffer();
       if (!publishReading(r, false)) {
         bufferReading(r);
       }

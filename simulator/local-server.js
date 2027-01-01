@@ -12,11 +12,54 @@ import { dispatchAlert } from './notifiers.js';
 const config = getConfig();
 const port = config.localServerPort;
 const dashboardPath = path.resolve(process.cwd(), 'dashboard', 'index.html');
+const dataDir = path.resolve(process.cwd(), 'simulator', 'data');
+const stateFile = path.join(dataDir, 'state.json');
+const apiToken = process.env.LOCAL_API_TOKEN || '';
 
-// In-memory mock of DynamoDB tables + SNS log
+// Persistent local mock of DynamoDB tables + SNS log
 const readings = []; // CryoPulseReadings
 const devices = new Map(); // CryoPulseDevices
 const alertsLog = []; // Simulated SNS emails / Telegram alerts
+
+function loadState() {
+  if (!fs.existsSync(stateFile)) return;
+  try {
+    const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    if (Array.isArray(saved.readings)) readings.push(...saved.readings.slice(-2000));
+    if (Array.isArray(saved.alerts)) alertsLog.push(...saved.alerts.slice(-500));
+    if (Array.isArray(saved.devices)) {
+      for (const d of saved.devices) {
+        if (d?.deviceId) devices.set(d.deviceId, d);
+      }
+    }
+    console.log(`[PERSIST] Loaded ${readings.length} readings, ${devices.size} device(s), ${alertsLog.length} alert(s).`);
+  } catch (err) {
+    console.warn(`[PERSIST] Could not load state.json: ${err.message}`);
+  }
+}
+
+function saveState() {
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(
+      stateFile,
+      JSON.stringify({
+        devices: [...devices.values()],
+        readings: readings.slice(-2000),
+        alerts: alertsLog.slice(-500),
+      })
+    );
+  } catch (err) {
+    console.warn(`[PERSIST] Could not save state.json: ${err.message}`);
+  }
+}
+
+function isAuthorized(req) {
+  if (!apiToken) return true;
+  return req.headers['x-api-key'] === apiToken;
+}
+
+loadState();
 
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -95,15 +138,24 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/reset') {
+      if (!isAuthorized(req)) {
+        sendJson(res, 401, { error: 'Unauthorized: missing or invalid x-api-key' });
+        return;
+      }
       readings.length = 0;
       alertsLog.length = 0;
       devices.clear();
-      console.log('[RESET] Cleared all in-memory readings, devices, and alerts.');
+      saveState();
+      console.log('[RESET] Cleared all readings, devices, and alerts.');
       sendJson(res, 200, { ok: true });
       return;
     }
 
     if (req.method === 'POST' && url.pathname === '/readings') {
+      if (!isAuthorized(req)) {
+        sendJson(res, 401, { error: 'Unauthorized: missing or invalid x-api-key' });
+        return;
+      }
       const payload = await readJsonBody(req);
       if (!payload.deviceId) {
         sendJson(res, 400, { error: 'deviceId is required' });
@@ -131,6 +183,7 @@ const server = http.createServer(async (req, res) => {
       );
 
       await emitAlerts(result.alerts);
+      saveState();
 
       sendJson(res, 200, {
         ok: true,
@@ -143,8 +196,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/check-offline') {
+      if (!isAuthorized(req)) {
+        sendJson(res, 401, { error: 'Unauthorized: missing or invalid x-api-key' });
+        return;
+      }
       const body = await readJsonBody(req);
       const raised = await runOfflineSweep(body.now || new Date().toISOString());
+      if (raised.length > 0) saveState();
       sendJson(res, 200, { ok: true, alertsSent: raised.length, alerts: raised });
       return;
     }

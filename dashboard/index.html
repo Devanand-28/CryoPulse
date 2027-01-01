@@ -884,7 +884,8 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
           Test Breach
         </button>
-        <div class="avatar-ring" title="Device shop01 (ap-south-1)">S1</div>
+        <select id="devicePicker" title="Active device" style="display:none;background:rgba(12,26,42,0.85);color:#fff;border:1px solid var(--border);border-radius:999px;padding:6px 10px;font-family:var(--mono);font-size:11px;cursor:pointer;"></select>
+        <div class="avatar-ring" title="Active device" id="deviceBadge">S1</div>
       </div>
     </header>
 
@@ -1182,6 +1183,7 @@
     /* ========= CryoPulse State & UI ========= */
     let autoRefresh = true;
     let activeNode = 'probe';
+    let activeDeviceId = null;
     let activeFilter = 'all';
     let productPreset = 'Vaccines';
     let openDrawerName = null;
@@ -1369,10 +1371,32 @@
       stage.insertBefore(svg, tip);
     }
 
+    function getSelectedDevice(data) {
+      if (!data.devices || data.devices.length === 0) return null;
+      if (activeDeviceId) {
+        const match = data.devices.find((d) => d.deviceId === activeDeviceId);
+        if (match) return match;
+      }
+      activeDeviceId = data.devices[0].deviceId;
+      return data.devices[0];
+    }
+
     function renderAll(data) {
       lastSummary = data;
       cfg = data.config || cfg;
-      const dev = data.devices[0];
+
+      const picker = document.getElementById('devicePicker');
+      if (data.devices.length > 1) {
+        picker.style.display = 'inline-block';
+        picker.innerHTML = data.devices.map((d) => `<option value="${esc(d.deviceId)}" ${d.deviceId === activeDeviceId ? 'selected' : ''}>${esc(d.deviceId)}</option>`).join('');
+      } else {
+        picker.style.display = 'none';
+      }
+
+      const dev = getSelectedDevice(data);
+      const devReadings = dev ? data.readings.filter((r) => r.deviceId === dev.deviceId) : data.readings;
+      const devAlerts = dev ? data.alerts.filter((a) => a.deviceId === dev.deviceId) : data.alerts;
+      document.getElementById('deviceBadge').textContent = (dev ? dev.deviceId : 'shop01').slice(0, 2).toUpperCase();
       const temp = dev && typeof dev.lastTempC === 'number' ? dev.lastTempC : null;
       const state = dev ? dev.alertState : 'NORMAL';
       const isBreach = state === 'HIGH' || state === 'LOW' || state === 'OFFLINE' || state === 'SENSOR_FAULT';
@@ -1461,8 +1485,8 @@
       document.getElementById('m4Val').textContent = `${data.alerts.length} sent`;
       document.getElementById('m4Sub').textContent = data.notifiers.telegram ? 'Telegram bot live' : 'Console mock · add Telegram in .env';
 
-      renderChart(data.readings, cfg.minTempC, cfg.maxTempC);
-      updateGlassCard(data);
+      renderChart(devReadings, cfg.minTempC, cfg.maxTempC);
+      updateGlassCard({ ...data, devices: dev ? [dev] : [], readings: devReadings, alerts: devAlerts });
       if (openDrawerName) renderDrawerContent(openDrawerName);
     }
 
@@ -1499,8 +1523,8 @@
             <tbody>
               ${list.length === 0 ? '<tr><td colspan="4" style="color:var(--ink-mute);text-align:center;padding:24px;">No readings yet.</td></tr>' : list.slice(0, 60).map((r) => {
                 const out = r.sensorOk && (r.tempC < cfg.minTempC || r.tempC > cfg.maxTempC);
-                const badge = !r.sensorOk ? '<span class="tag bad">FAULT</span>' : r.buffered ? '<span class="tag buf">BUFFERED</span>' : out ? '<span class="tag bad">OUT OF RANGE</span>' : '<span class="tag ok">SAFE</span>';
-                return `<tr><td>${esc(r.time)}</td><td>${r.tempC !== null ? r.tempC.toFixed(1) + '°C' : 'NULL'}</td><td>${badge}</td><td>${r.simulated ? '<span class="tag sim">SIM</span>' : '<span class="tag ok">HARDWARE</span>'}</td></tr>`;
+                const badge = !r.sensorOk ? `<span class="tag bad" title="${esc(r.faultReason || 'Invalid reading')}">FAULT</span>` : r.buffered ? '<span class="tag buf">BUFFERED</span>' : out ? '<span class="tag bad">OUT OF RANGE</span>' : '<span class="tag ok">SAFE</span>';
+                return `<tr><td>${esc(r.time)}</td><td>${r.tempC !== null ? r.tempC.toFixed(1) + '°C' : 'NULL'}</td><td>${badge}${!r.sensorOk && r.faultReason ? `<div style="font-size:10px;color:var(--ink-mute);margin-top:2px;">${esc(r.faultReason)}</div>` : ''}</td><td>${r.simulated ? '<span class="tag sim">SIM</span>' : '<span class="tag ok">HARDWARE</span>'}</td></tr>`;
               }).join('')}
             </tbody>
           </table>`;
@@ -1602,6 +1626,11 @@ Optional door switch  ──► GPIO 18 and GND</div>
       await fetch('/api/reset', { method: 'POST' });
       await loadSummary();
     }
+
+    document.getElementById('devicePicker').onchange = (e) => {
+      activeDeviceId = e.target.value;
+      if (lastSummary) renderAll(lastSummary);
+    };
 
     document.getElementById('toggleAuto').onclick = (e) => {
       autoRefresh = !autoRefresh;

@@ -175,6 +175,44 @@ function run() {
     assert.equal(lamSrc, simSrc, 'Re-copy simulator/alert-engine.js to lambda/alert-engine-core.js!');
   });
 
+  test('13. evaluateOffline with useServerTime ignores drifted ESP32 clock', () => {
+    const state = {
+      ...createInitialDeviceState('shop01'),
+      lastSeen: atMin(baseMs, 60), // device clock claims 60m in future
+      lastServerSeen: atMin(baseMs, 0), // server actually received it at minute 0
+    };
+    assert.equal(evaluateOffline(state, atMin(baseMs, 6)).alert, null); // device clock
+    assert.equal(evaluateOffline(state, atMin(baseMs, 6), { useServerTime: true }).alert?.type, 'OFFLINE');
+  });
+
+  test('14. faultReason distinguishes malformed tempC string from dead DS18B20 probe', () => {
+    const strRes = evaluateReading(createInitialDeviceState('shop01'), {
+      deviceId: 'shop01',
+      time: atMin(baseMs, 0),
+      tempC: '6.4',
+    });
+    assert.equal(strRes.savedRecord.sensorOk, false);
+    assert.match(strRes.savedRecord.faultReason, /string/);
+
+    const deadRes = evaluateReading(createInitialDeviceState('shop01'), {
+      deviceId: 'shop01',
+      time: atMin(baseMs, 1),
+      tempC: -127,
+    });
+    assert.equal(deadRes.savedRecord.sensorOk, false);
+    assert.match(deadRes.savedRecord.faultReason, /disconnected/);
+  });
+
+  test('15. savedRecord includes 90-day expiresAt Unix TTL for DynamoDB', () => {
+    const res = evaluateReading(createInitialDeviceState('shop01'), {
+      deviceId: 'shop01',
+      time: atMin(baseMs, 0),
+      tempC: 4.5,
+    });
+    const expected = Math.floor(baseMs / 1000) + 90 * 24 * 60 * 60;
+    assert.equal(res.savedRecord.expiresAt, expected);
+  });
+
   console.log(`\nAll ${results.length}/${results.length} CryoPulse scenarios passed.`);
 }
 

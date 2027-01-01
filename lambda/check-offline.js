@@ -1,42 +1,54 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import {
-  DynamoDBDocumentClient,
-  PutCommand,
-  ScanCommand,
-} from '@aws-sdk/lib-dynamodb';
-import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
 import { evaluateOffline } from './alert-engine.js';
 
 const region = process.env.AWS_REGION || 'ap-south-1';
 const DEVICES_TABLE = process.env.DEVICES_TABLE || 'CryoPulseDevices';
 const SNS_TOPIC_ARN = process.env.SNS_TOPIC_ARN;
 
-const defaultClients = () => ({
-  ddb: DynamoDBDocumentClient.from(new DynamoDBClient({ region })),
-  sns: new SNSClient({ region }),
-});
+let cachedSdk = null;
+async function loadSdk() {
+  if (cachedSdk) return cachedSdk;
+  const [{ DynamoDBClient }, { DynamoDBDocumentClient, PutCommand, ScanCommand }, { PublishCommand, SNSClient }] =
+    await Promise.all([
+      import('@aws-sdk/client-dynamodb'),
+      import('@aws-sdk/lib-dynamodb'),
+      import('@aws-sdk/client-sns'),
+    ]);
+  cachedSdk = {
+    ScanCommand,
+    PutCommand,
+    PublishCommand,
+    ddb: DynamoDBDocumentClient.from(new DynamoDBClient({ region })),
+    sns: new SNSClient({ region }),
+  };
+  return cachedSdk;
+}
 
 /**
  * Scans all devices and raises OFFLINE alerts for any device silent >= offlineAfterMin.
- * Extracted for local unit testing with mock clients.
+ * Uses server receipt time (lastServerSeen) so ESP32 clock drift cannot break detection.
  */
 export async function runOfflineCheck(
   nowIso = new Date().toISOString(),
-  clients = defaultClients(),
+  clients = null,
   env = process.env
 ) {
+  const sdk = clients || (await loadSdk());
+  const ddb = sdk.ddb;
+  const sns = sdk.sns;
+  const ScanCmd = sdk.ScanCommand;
+  const PutCmd = sdk.PutCommand;
+  const PublishCmd = sdk.PublishCommand;
+
   const devicesTable = env.DEVICES_TABLE || DEVICES_TABLE;
   const snsTopicArn = env.SNS_TOPIC_ARN || SNS_TOPIC_ARN;
 
-  const scanRes = await clients.ddb.send(
-    new ScanCommand({ TableName: devicesTable })
-  );
+  const scanRes = await ddb.send(new ScanCmd({ TableName: devicesTable }));
   const items = scanRes.Items || [];
   const alertsRaised = [];
 
   for (const device of items) {
     const prevVersion = Number.isInteger(device.version) ? device.version : null;
-    const { nextState, alert } = evaluateOffline(device, nowIso);
+    const { nextState, alert } = evaluateOffline(device, nowIso, { useServerTime: true });
     if (!alert) continue;
 
     // Conditional write prevents overwriting a live reading that arrived during the Scan
@@ -52,7 +64,7 @@ export async function runOfflineCheck(
     };
 
     try {
-      await clients.ddb.send(new PutCommand(putParams));
+      await ddb.send(new PutCmd(putParams));
     } catch (err) {
       if (err?.name === 'ConditionalCheckFailedException') {
         console.log(`Skipped OFFLINE write for ${device.deviceId}: newer reading arrived concurrently.`);
@@ -62,8 +74,8 @@ export async function runOfflineCheck(
     }
 
     if (snsTopicArn) {
-      await clients.sns.send(
-        new PublishCommand({
+      await sns.send(
+        new PublishCmd({
           TopicArn: snsTopicArn,
           Subject: `CryoPulse OFFLINE: ${alert.deviceId}`.slice(0, 100),
           Message: alert.message,

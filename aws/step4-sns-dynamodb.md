@@ -62,8 +62,14 @@ aws dynamodb put-item `
 
 > **Tip for demo mode:** Edit `breachDelayMin` to `2`, `stillUnsafeMin` to `4`, and `offlineAfterMin` to `2` in `CryoPulseDevices` so alerts fire quickly during your live demo!
 
-### Verify tables
+### Verify tables & enable 90-day TTL (prevents unbounded storage growth)
 ```powershell
 aws dynamodb list-tables --region ap-south-1
 aws dynamodb get-item --table-name CryoPulseDevices --key '{"deviceId":{"S":"shop01"}}' --region ap-south-1
+
+# Optional: auto-delete readings older than 90 days (Lambda sets expiresAt)
+aws dynamodb update-time-to-live `
+  --table-name CryoPulseReadings `
+  --time-to-live-specification "Enabled=true, AttributeName=expiresAt" `
+  --region ap-south-1
 ```

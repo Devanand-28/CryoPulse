@@ -1,10 +1,3 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import {
-  DynamoDBDocumentClient,
-  GetCommand,
-  PutCommand,
-} from '@aws-sdk/lib-dynamodb';
-import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
 import { createInitialDeviceState, evaluateReading } from './alert-engine.js';
 
 const region = process.env.AWS_REGION || 'ap-south-1';
@@ -12,15 +5,37 @@ const READINGS_TABLE = process.env.READINGS_TABLE || 'CryoPulseReadings';
 const DEVICES_TABLE = process.env.DEVICES_TABLE || 'CryoPulseDevices';
 const SNS_TOPIC_ARN = process.env.SNS_TOPIC_ARN;
 
-const defaultClients = () => ({
-  ddb: DynamoDBDocumentClient.from(new DynamoDBClient({ region })),
-  sns: new SNSClient({ region }),
-});
+let cachedSdk = null;
+async function loadSdk() {
+  if (cachedSdk) return cachedSdk;
+  const [{ DynamoDBClient }, { DynamoDBDocumentClient, GetCommand, PutCommand }, { PublishCommand, SNSClient }] =
+    await Promise.all([
+      import('@aws-sdk/client-dynamodb'),
+      import('@aws-sdk/lib-dynamodb'),
+      import('@aws-sdk/client-sns'),
+    ]);
+  cachedSdk = {
+    GetCommand,
+    PutCommand,
+    PublishCommand,
+    ddb: DynamoDBDocumentClient.from(new DynamoDBClient({ region })),
+    sns: new SNSClient({ region }),
+  };
+  return cachedSdk;
+}
 
 /**
- * Core logic extracted so it can be unit-tested locally with mock clients.
+ * Core logic extracted so it can be unit-tested locally with mock clients
+ * (zero external npm install needed).
  */
-export async function processReadingEvent(event, clients = defaultClients(), env = process.env) {
+export async function processReadingEvent(event, clients = null, env = process.env) {
+  const sdk = clients || (await loadSdk());
+  const ddb = sdk.ddb;
+  const sns = sdk.sns;
+  const GetCmd = sdk.GetCommand;
+  const PutCmd = sdk.PutCommand;
+  const PublishCmd = sdk.PublishCommand;
+
   const readingsTable = env.READINGS_TABLE || READINGS_TABLE;
   const devicesTable = env.DEVICES_TABLE || DEVICES_TABLE;
   const snsTopicArn = env.SNS_TOPIC_ARN || SNS_TOPIC_ARN;
@@ -38,13 +53,13 @@ export async function processReadingEvent(event, clients = defaultClients(), env
 
   const deviceId = event.topicDeviceId || event.deviceId;
   const normalizedEvent = { ...event, deviceId };
-  const receivedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const receivedAt = env.NOW_OVERRIDE || new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 
   // 1) Load device configuration & alert state (retry once on optimistic-lock collision)
   let result;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const existing = await clients.ddb.send(
-      new GetCommand({
+    const existing = await ddb.send(
+      new GetCmd({
         TableName: devicesTable,
         Key: { deviceId },
       })
@@ -59,8 +74,8 @@ export async function processReadingEvent(event, clients = defaultClients(), env
 
     // 3) Save reading to history table (including buffered/late readings)
     if (attempt === 0) {
-      await clients.ddb.send(
-        new PutCommand({
+      await ddb.send(
+        new PutCmd({
           TableName: readingsTable,
           Item: result.savedRecord,
         })
@@ -82,7 +97,7 @@ export async function processReadingEvent(event, clients = defaultClients(), env
     };
 
     try {
-      await clients.ddb.send(new PutCommand(putParams));
+      await ddb.send(new PutCmd(putParams));
       break;
     } catch (err) {
       if (err?.name === 'ConditionalCheckFailedException' && attempt === 0) {
@@ -96,8 +111,8 @@ export async function processReadingEvent(event, clients = defaultClients(), env
   // 5) Publish any raised alerts to SNS (one email per incident)
   if (result.alerts.length > 0 && snsTopicArn) {
     for (const alert of result.alerts) {
-      await clients.sns.send(
-        new PublishCommand({
+      await sns.send(
+        new PublishCmd({
           TopicArn: snsTopicArn,
           Subject: `CryoPulse ${alert.type}: ${alert.deviceId}`.slice(0, 100),
           Message: alert.message,

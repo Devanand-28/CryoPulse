@@ -12,15 +12,28 @@ export const DEFAULT_DEVICE_CONFIG = {
 };
 
 /**
- * Returns true if a DS18B20 reading is physically valid.
+ * Returns { valid, reason } for a DS18B20 reading.
  * DS18B20 uses -127.0 for disconnected probe and 85.0 for power-on reset sentinel.
  */
+export function inspectReading(reading) {
+  if (reading.sensorOk === false) {
+    if (reading.tempC === -127) return { valid: false, reason: 'DS18B20 disconnected (-127)' };
+    if (reading.tempC === 85) return { valid: false, reason: 'DS18B20 reset sentinel (85)' };
+    return { valid: false, reason: 'Probe reported sensorOk=false' };
+  }
+  if (typeof reading.tempC !== 'number' || Number.isNaN(reading.tempC)) {
+    return { valid: false, reason: `Invalid tempC type (${typeof reading.tempC})` };
+  }
+  if (reading.tempC === -127) return { valid: false, reason: 'DS18B20 disconnected (-127)' };
+  if (reading.tempC === 85) return { valid: false, reason: 'DS18B20 reset sentinel (85)' };
+  if (reading.tempC < -55 || reading.tempC > 125) {
+    return { valid: false, reason: `Out of DS18B20 physical range (${reading.tempC})` };
+  }
+  return { valid: true, reason: null };
+}
+
 export function isValidReading(reading) {
-  if (reading.sensorOk === false) return false;
-  if (typeof reading.tempC !== 'number' || Number.isNaN(reading.tempC)) return false;
-  if (reading.tempC === -127 || reading.tempC === 85) return false;
-  if (reading.tempC < -55 || reading.tempC > 125) return false;
-  return true;
+  return inspectReading(reading).valid;
 }
 
 function minutesBetween(startIso, endIso) {
@@ -101,16 +114,22 @@ export function evaluateReading(prevState, rawReading, options = {}) {
   const state = hydrateState(deviceId, prevState);
   const { time, corrected: timeCorrected } = normalizeReadingTime(rawReading.time, receivedAt);
   const buffered = Boolean(rawReading.buffered);
-  const valid = isValidReading(rawReading);
+  const inspection = inspectReading(rawReading);
+  const valid = inspection.valid;
+  const TTL_90_DAYS_SEC = 90 * 24 * 60 * 60;
+  const expiresAt = Math.floor(Date.parse(time) / 1000) + TTL_90_DAYS_SEC;
 
   const savedRecord = {
     deviceId,
     time,
     receivedAt,
     timeCorrected,
+    expiresAt,
     tempC: typeof rawReading.tempC === 'number' ? Number(rawReading.tempC.toFixed(2)) : null,
     buffered,
     sensorOk: valid,
+    faultReason: inspection.reason,
+    bufferOverflow: Boolean(rawReading.bufferOverflow),
     onBattery: Boolean(rawReading.onBattery),
     doorOpen: Boolean(rawReading.doorOpen),
     simulated: Boolean(rawReading.simulated),
@@ -278,13 +297,17 @@ export function evaluateReading(prevState, rawReading, options = {}) {
 /**
  * Scheduled offline check (mirrors EventBridge every-1-min Lambda).
  */
-export function evaluateOffline(prevState, nowIso = new Date().toISOString()) {
-  if (!prevState || !prevState.lastSeen) {
+export function evaluateOffline(prevState, nowIso = new Date().toISOString(), options = {}) {
+  const referenceTime = options.useServerTime
+    ? (prevState?.lastServerSeen || prevState?.lastSeen)
+    : prevState?.lastSeen;
+
+  if (!prevState || !referenceTime) {
     return { nextState: prevState, alert: null };
   }
 
   const state = hydrateState(prevState.deviceId || 'unknown', prevState);
-  const silentMin = minutesBetween(state.lastSeen, nowIso);
+  const silentMin = minutesBetween(referenceTime, nowIso);
 
   if (silentMin >= state.offlineAfterMin && state.alertState !== 'OFFLINE') {
     state.alertState = 'OFFLINE';
@@ -299,7 +322,7 @@ export function evaluateOffline(prevState, nowIso = new Date().toISOString()) {
         deviceId: state.deviceId,
         time: nowIso,
         silentMin: Number(silentMin.toFixed(1)),
-        message: `[CryoPulse] DEVICE OFFLINE: ${state.deviceId} has not reported for ${silentMin.toFixed(1)} min (last seen ${state.lastSeen}).`,
+        message: `[CryoPulse] DEVICE OFFLINE: ${state.deviceId} has not reported for ${silentMin.toFixed(1)} min (last seen ${referenceTime}).`,
       },
     };
   }

@@ -25,6 +25,7 @@ firmware/**/secrets.h
 dist/
 build/
 coverage/
+simulator/data/
 *.log
 .DS_Store
 Thumbs.db
