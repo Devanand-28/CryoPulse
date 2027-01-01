@@ -9,7 +9,7 @@
         "logs:CreateLogStream",
         "logs:PutLogEvents"
       ],
-      "Resource": "arn:aws:logs:ap-south-1:YOUR_ACCOUNT_ID:*"
+      "Resource": "arn:aws:logs:ap-southeast-2:744376313099:*"
     },
     {
       "Sid": "DynamoDBReadingsAndDevices",
@@ -22,15 +22,15 @@
         "dynamodb:Query"
       ],
       "Resource": [
-        "arn:aws:dynamodb:ap-south-1:YOUR_ACCOUNT_ID:table/CryoPulseReadings",
-        "arn:aws:dynamodb:ap-south-1:YOUR_ACCOUNT_ID:table/CryoPulseDevices"
+        "arn:aws:dynamodb:ap-southeast-2:744376313099:table/CryoPulseReadings",
+        "arn:aws:dynamodb:ap-southeast-2:744376313099:table/CryoPulseDevices"
       ]
     },
     {
       "Sid": "PublishAlertsToSNS",
       "Effect": "Allow",
       "Action": "sns:Publish",
-      "Resource": "arn:aws:sns:ap-south-1:YOUR_ACCOUNT_ID:CryoPulseAlerts"
+      "Resource": "arn:aws:sns:ap-southeast-2:744376313099:CryoPulseAlerts"
     }
   ]
 }

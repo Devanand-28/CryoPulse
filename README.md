@@ -2,9 +2,11 @@
 
 Reference implementation and step-by-step build guide based on the **CryoPulse KAIROS selection proposal** (PSR Engineering College), using **Node.js** for the simulator, local test server, and AWS Lambda functions, and **ESP32 + DS18B20** for the hardware probe.
 
-> **Region:** Mumbai (`ap-south-1`)  
-> **Runtime:** Node.js (ESM, v20+ — currently detected `v26.8.1`)  
-> **AWS CLI:** Installed (`aws-cli/2.37.11`), not logged in yet.
+> **Live AWS Region:** Sydney (`ap-southeast-2`) *(Free Project account SCP restricts `ap-south-1`)*  
+> **Live Dashboard API:** `https://padcs6sjgg.execute-api.ap-southeast-2.amazonaws.com`  
+> **IoT Core ATS Endpoint:** `a73fe2d7bwjyv-ats.iot.ap-southeast-2.amazonaws.com`  
+> **Runtime:** Node.js (ESM, v20+ — `nodejs22.x` in AWS Lambda)  
+> **Tests:** `npm test` (`16/16` alert-engine scenarios + `3/3` Lambda handler mock tests)
 
 ---
 
@@ -49,17 +51,26 @@ We build and verify **one step at a time**:
 
 - [x] **Step 1:** Project scaffold & reference docs (`package.json`, `.gitignore`, `.env.example`, `docs/`)
 - [x] **Step 2:** Node.js fake sensor simulator scripts + local mock server (test all alerts offline without AWS!)
-- [ ] **Step 3:** AWS login (account, MFA, budget alert, `ap-south-1` region) — *paused until you're ready to sign in*
-- [x] **Step 4:** SNS email alert topic & DynamoDB table templates (`aws/step4-sns-dynamodb.md`)
-- [x] **Step 5:** Node.js Lambda functions + least-privilege IAM + EventBridge offline check (`lambda/`, `aws/step5-lambda-eventbridge.md`)
-- [x] **Step 6:** IoT Core Thing, X.509 policy & IoT Rule templates (`aws/step6-iot-core.md`)
-- [x] **Step 7:** Live AWS IoT Core simulator verification guide (`aws/step7-verify-aws-simulator.md`)
-- [x] **Step 8:** Hardware bench test — ESP32 + DS18B20 + 4.7 kΩ resistor (`firmware/probe-test/`)
-- [x] **Step 9:** Full ESP32 firmware — AWS IoT Core TLS MQTT + offline buffer (`firmware/cryopulse-esp32/`) **and** free local Wi-Fi mode (`firmware/cryopulse-local-wifi/`)
+- [x] **Step 3:** AWS login & IAM CLI setup (Account `744376313099`, region `ap-southeast-2`)
+- [x] **Step 4:** Live SNS email alert topic (`CryoPulseAlerts`) & DynamoDB tables (`CryoPulseReadings` + 90-day TTL, `CryoPulseDevices` seeded with `shop01`)
+- [x] **Step 5:** Live Node.js 22 Lambdas (`CryoPulseIngestReading`, `CryoPulseCheckOffline`, `CryoPulseApi`) + least-privilege IAM + EventBridge 1-min schedule
+- [x] **Step 6:** Live IoT Core Thing `shop01`, X.509 certs (`./certs/`, git-ignored), `CryoPulseShop01Policy` & `CryoPulseToLambda` rule
+- [x] **Step 7:** Verified live end-to-end TLS MQTT (`8883`) → IoT Core → Lambda → DynamoDB (9 rows) → EventBridge `OFFLINE` → API Gateway (`HTTP 200`)
+- [x] **Step 8:** Hardware handoff guide & pre-filled git-ignored `secrets.h` ready ([docs/TEAM_HANDOFF.md](docs/TEAM_HANDOFF.md))
+- [ ] **Step 9:** Teammate flashes `firmware/cryopulse-esp32/cryopulse-esp32.ino` onto the physical ESP32 + DS18B20
 
 ---
 
+## Live AWS Dashboard (No Local Server Required)
+
+Run `npm run server:local` and open:
+```text
+http://localhost:3001/?api=https://padcs6sjgg.execute-api.ap-southeast-2.amazonaws.com
+```
+*(Or open `dashboard/index.html` with `?api=https://padcs6sjgg.execute-api.ap-southeast-2.amazonaws.com`.)*
+
 ## Quick Links
 
+- Teammate hardware handoff guide: [docs/TEAM_HANDOFF.md](docs/TEAM_HANDOFF.md)
 - Full design, schemas & alert rules: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Hardware parts, pinout & safety checks: [docs/HARDWARE_WIRING.md](docs/HARDWARE_WIRING.md)

@@ -696,6 +696,9 @@ Sketches:
     let lastSummary = null;
     let simClockMs = Date.now();
     let cfg = { minTempC: 2, maxTempC: 8, breachDelayMin: 10, stillUnsafeMin: 30, offlineAfterMin: 5 };
+    // Pass ?api=https://xxxx.execute-api.ap-southeast-2.amazonaws.com to read directly from live AWS!
+    const API_BASE = (new URLSearchParams(window.location.search).get('api') || '').replace(/\/+$/, '');
+    const apiUrl = (p) => `${API_BASE}${p}`;
 
     const PRESETS = {
       Vaccines: { minTempC: 2.0, maxTempC: 8.0 },
@@ -1010,20 +1013,25 @@ Sketches:
       renderTable(devReadings, minC, maxC);
 
       document.getElementById('simClockInfo').textContent = `Sim clock: ${localTime(new Date(simClockMs).toISOString())}`;
-      document.getElementById('notifierInfo').textContent = data.notifiers.telegram
-        ? 'Alerts: console log + Telegram bot active'
-        : 'Alerts: console log (optional Telegram token in .env)';
+      document.getElementById('notifierInfo').textContent = data.mode === 'aws'
+        ? 'Connected to LIVE AWS (ap-southeast-2) · Alerts via Amazon SNS email'
+        : data.notifiers.telegram
+          ? 'Alerts: console log + Telegram bot active'
+          : 'Alerts: console log (optional Telegram token in .env)';
+      if (data.mode === 'aws') {
+        document.getElementById('btnReset').style.display = 'none';
+      }
       document.getElementById('updatedAt').textContent = `Updated ${new Date().toLocaleTimeString()}`;
     }
 
     async function loadSummary() {
-      const res = await fetch('/api/summary');
+      const res = await fetch(apiUrl('/api/summary'));
       renderAll(await res.json());
     }
 
     async function sendDemo(tempC, buffered = false, addMinutes = 0, sensorOk = true) {
       simClockMs += addMinutes * 60_000;
-      await fetch('/readings', {
+      await fetch(apiUrl('/readings'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1040,7 +1048,7 @@ Sketches:
 
     async function checkOffline() {
       simClockMs += 10 * 60_000;
-      await fetch('/check-offline', {
+      await fetch(apiUrl('/check-offline'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ now: new Date(simClockMs).toISOString().replace(/\.\d{3}Z$/, 'Z') }),
@@ -1084,7 +1092,7 @@ Sketches:
     document.getElementById('presetPicker').onchange = async (e) => {
       productPreset = e.target.value;
       const preset = PRESETS[productPreset] || PRESETS.Vaccines;
-      await fetch('/api/device-config', {
+      await fetch(apiUrl('/api/device-config'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1108,7 +1116,7 @@ Sketches:
       activeDeviceId = null;
       productPreset = 'Vaccines';
       document.getElementById('presetPicker').value = 'Vaccines';
-      await fetch('/api/reset', { method: 'POST' });
+      await fetch(apiUrl('/api/reset'), { method: 'POST' });
       await loadSummary();
     };
 

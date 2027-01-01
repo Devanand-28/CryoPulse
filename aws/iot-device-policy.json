@@ -6,15 +6,15 @@
       "Effect": "Allow",
       "Action": "iot:Connect",
       "Resource": [
-        "arn:aws:iot:ap-south-1:YOUR_ACCOUNT_ID:client/shop01",
-        "arn:aws:iot:ap-south-1:YOUR_ACCOUNT_ID:client/cryopulse-sim-shop01-*"
+        "arn:aws:iot:ap-southeast-2:744376313099:client/shop01",
+        "arn:aws:iot:ap-southeast-2:744376313099:client/cryopulse-sim-shop01-*"
       ]
     },
     {
       "Sid": "AllowPublishToShop01TopicOnly",
       "Effect": "Allow",
       "Action": "iot:Publish",
-      "Resource": "arn:aws:iot:ap-south-1:YOUR_ACCOUNT_ID:topic/cryopulse/shop01/temp"
+      "Resource": "arn:aws:iot:ap-southeast-2:744376313099:topic/cryopulse/shop01/temp"
     }
   ]
 }

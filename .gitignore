@@ -25,6 +25,7 @@ firmware/**/secrets.h
 dist/
 build/
 coverage/
+aws/*.zip
 simulator/data/
 *.log
 .DS_Store
