@@ -52,15 +52,18 @@ const int MAX_BUFFER = 60;
 
 struct BufferedReading {
   char timeIso[25];
+  unsigned long uptimeSec;
   float tempC;
   bool sensorOk;
   bool onBattery;
   bool doorOpen;
+  bool overflowFlag;
 };
 
 BufferedReading offlineBuffer[MAX_BUFFER];
 int bufferHead = 0;
 int bufferCount = 0;
+bool bufferOverflowed = false;
 
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature sensors(&oneWire);
@@ -103,6 +106,25 @@ void connectWiFi() {
   }
 }
 
+void resolveReadingTime(const BufferedReading& r, char* out, size_t outSize) {
+  if (r.timeIso[0] != '\0') {
+    snprintf(out, outSize, "%s", r.timeIso);
+    return;
+  }
+  // Reconstruct outage time using uptime delta once NTP syncs
+  time_t nowSec = time(nullptr);
+  if (nowSec > 1577836800) {
+    unsigned long currentUp = millis() / 1000UL;
+    unsigned long ageSec = (currentUp >= r.uptimeSec) ? (currentUp - r.uptimeSec) : 0;
+    time_t estSec = nowSec - (time_t)ageSec;
+    struct tm timeinfo;
+    gmtime_r(&estSec, &timeinfo);
+    strftime(out, outSize, "%Y-%m-%dT%H:%M:%SZ", &timeinfo);
+  } else {
+    out[0] = '\0';
+  }
+}
+
 void addToBuffer(const BufferedReading& r) {
   int idx;
   if (bufferCount < MAX_BUFFER) {
@@ -111,6 +133,8 @@ void addToBuffer(const BufferedReading& r) {
   } else {
     idx = bufferHead;
     bufferHead = (bufferHead + 1) % MAX_BUFFER;
+    bufferOverflowed = true;
+    Serial.println("[BUFFER] FULL — oldest reading dropped (overflow flag set).");
   }
   offlineBuffer[idx] = r;
   Serial.print("[BUFFER] Saved offline. Count=");
@@ -120,16 +144,20 @@ void addToBuffer(const BufferedReading& r) {
 bool sendToServer(const BufferedReading& r, bool isBuffered) {
   if (WiFi.status() != WL_CONNECTED) return false;
 
-  char payload[256];
+  char timeOut[25];
+  resolveReadingTime(r, timeOut, sizeof(timeOut));
+
+  char payload[320];
   snprintf(
     payload,
     sizeof(payload),
-    "{\"deviceId\":\"%s\",\"time\":\"%s\",\"tempC\":%.2f,\"buffered\":%s,\"sensorOk\":%s,\"onBattery\":%s,\"doorOpen\":%s,\"simulated\":false}",
+    "{\"deviceId\":\"%s\",\"time\":\"%s\",\"tempC\":%.2f,\"buffered\":%s,\"sensorOk\":%s,\"bufferOverflow\":%s,\"onBattery\":%s,\"doorOpen\":%s,\"simulated\":false}",
     DEVICE_ID,
-    r.timeIso,
+    timeOut,
     r.tempC,
     isBuffered ? "true" : "false",
     r.sensorOk ? "true" : "false",
+    (r.overflowFlag || bufferOverflowed) ? "true" : "false",
     r.onBattery ? "true" : "false",
     r.doorOpen ? "true" : "false"
   );
@@ -142,6 +170,10 @@ bool sendToServer(const BufferedReading& r, bool isBuffered) {
   int code = http.POST(payload);
   http.end();
 
+  if (code >= 200 && code < 300 && !isBuffered) {
+    bufferOverflowed = false;
+  }
+
   Serial.print("[HTTP ");
   Serial.print(code);
   Serial.print("] ");
@@ -150,22 +182,20 @@ bool sendToServer(const BufferedReading& r, bool isBuffered) {
   return (code >= 200 && code < 300);
 }
 
-void flushBuffer() {
-  while (bufferCount > 0 && WiFi.status() == WL_CONNECTED) {
-    BufferedReading r = offlineBuffer[bufferHead];
-    if (sendToServer(r, true)) {
-      bufferHead = (bufferHead + 1) % MAX_BUFFER;
-      bufferCount--;
-      delay(200);
-    } else {
-      break;
-    }
+// Non-blocking: sends at most 1 buffered reading per loop() tick
+void flushOneBuffered() {
+  if (bufferCount == 0 || WiFi.status() != WL_CONNECTED) return;
+  BufferedReading r = offlineBuffer[bufferHead];
+  if (sendToServer(r, true)) {
+    bufferHead = (bufferHead + 1) % MAX_BUFFER;
+    bufferCount--;
   }
 }
 
 BufferedReading readSensor() {
   BufferedReading r;
   getUtcIso(r.timeIso, sizeof(r.timeIso));
+  r.uptimeSec = millis() / 1000UL;
 
   sensors.requestTemperatures();
   float t = sensors.getTempCByIndex(0);
@@ -173,6 +203,7 @@ BufferedReading readSensor() {
   r.sensorOk = isValidTemp(t);
   r.doorOpen = ENABLE_DOOR_SWITCH ? (digitalRead(DOOR_SWITCH_PIN) == HIGH) : false;
   r.onBattery = ENABLE_MAINS_DETECT ? (digitalRead(MAINS_DETECT_PIN) == LOW) : false;
+  r.overflowFlag = bufferOverflowed;
 
   if (!r.sensorOk) {
     Serial.println("[WARNING] Invalid probe reading (-127 or 85). Check GPIO 4 & 4.7k resistor!");
@@ -203,6 +234,8 @@ void setup() {
 void loop() {
   if (WiFi.status() != WL_CONNECTED) {
     connectWiFi();
+  } else {
+    flushOneBuffered();
   }
 
   if (millis() - lastReadMs >= PUBLISH_INTERVAL_MS) {
@@ -210,7 +243,6 @@ void loop() {
     BufferedReading r = readSensor();
 
     if (WiFi.status() == WL_CONNECTED) {
-      flushBuffer();
       if (!sendToServer(r, false)) {
         addToBuffer(r);
       }

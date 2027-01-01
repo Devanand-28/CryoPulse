@@ -1600,7 +1600,7 @@ Optional door switch  ──► GPIO 18 and GND</div>
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          deviceId: 'shop01',
+          deviceId: activeDeviceId || 'shop01',
           time: new Date(simClockMs).toISOString().replace(/\.\d{3}Z$/, 'Z'),
           tempC,
           buffered,
