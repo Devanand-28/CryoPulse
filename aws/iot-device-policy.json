@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowConnectForShop01Only",
+      "Effect": "Allow",
+      "Action": "iot:Connect",
+      "Resource": [
+        "arn:aws:iot:ap-south-1:YOUR_ACCOUNT_ID:client/shop01",
+        "arn:aws:iot:ap-south-1:YOUR_ACCOUNT_ID:client/cryopulse-sim-shop01-*"
+      ]
+    },
+    {
+      "Sid": "AllowPublishToShop01TopicOnly",
+      "Effect": "Allow",
+      "Action": "iot:Publish",
+      "Resource": "arn:aws:iot:ap-south-1:YOUR_ACCOUNT_ID:topic/cryopulse/shop01/temp"
+    }
+  ]
+}

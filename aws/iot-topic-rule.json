@@ -1,0 +1,13 @@
+{
+  "sql": "SELECT *, topic(2) AS topicDeviceId FROM 'cryopulse/+/temp'",
+  "awsIotSqlVersion": "2016-03-23",
+  "description": "Route CryoPulse temperature readings from MQTT to CryoPulseIngestReading Lambda",
+  "ruleDisabled": false,
+  "actions": [
+    {
+      "lambda": {
+        "functionArn": "arn:aws:lambda:ap-south-1:YOUR_ACCOUNT_ID:function:CryoPulseIngestReading"
+      }
+    }
+  ]
+}

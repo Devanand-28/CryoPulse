@@ -1,0 +1,26 @@
+{
+  "name": "cryopulse-coldchain",
+  "version": "0.1.0",
+  "description": "CryoPulse cold-chain temperature monitoring for small shops (Node.js backend/simulator + AWS IoT Core + ESP32/DS18B20)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "sim:local": "node simulator/fake-sensor.js --mode local",
+    "sim:aws": "node simulator/fake-sensor.js --mode aws",
+    "sim:scenario": "node simulator/run-scenarios.js",
+    "server:local": "node simulator/local-server.js"
+  },
+  "keywords": [
+    "cryopulse",
+    "cold-chain",
+    "aws-iot",
+    "esp32",
+    "ds18b20",
+    "mqtt",
+    "dynamodb",
+    "sns"
+  ],
+  "license": "MIT"
+}

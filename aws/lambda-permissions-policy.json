@@ -1,0 +1,36 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CloudWatchLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:ap-south-1:YOUR_ACCOUNT_ID:*"
+    },
+    {
+      "Sid": "DynamoDBReadingsAndDevices",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:Scan",
+        "dynamodb:Query"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:YOUR_ACCOUNT_ID:table/CryoPulseReadings",
+        "arn:aws:dynamodb:ap-south-1:YOUR_ACCOUNT_ID:table/CryoPulseDevices"
+      ]
+    },
+    {
+      "Sid": "PublishAlertsToSNS",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:ap-south-1:YOUR_ACCOUNT_ID:CryoPulseAlerts"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "deviceId": { "S": "shop01" },
+  "shopName": { "S": "Demo Cold-Chain Shop" },
+  "minTempC": { "N": "2.0" },
+  "maxTempC": { "N": "8.0" },
+  "breachDelayMin": { "N": "10" },
+  "stillUnsafeMin": { "N": "30" },
+  "offlineAfterMin": { "N": "5" },
+  "alertState": { "S": "NORMAL" },
+  "stillUnsafeSent": { "BOOL": false },
+  "onBatteryAlertSent": { "BOOL": false }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "cryopulse-lambda",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "AWS Lambda handlers for CryoPulse (uses AWS SDK v3 bundled in Node.js 20/22 Lambda runtime)"
+}
