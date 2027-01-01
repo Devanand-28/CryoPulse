@@ -3,6 +3,7 @@ import { createInitialDeviceState, evaluateReading } from './alert-engine.js';
 const region = process.env.AWS_REGION || 'ap-south-1';
 const READINGS_TABLE = process.env.READINGS_TABLE || 'CryoPulseReadings';
 const DEVICES_TABLE = process.env.DEVICES_TABLE || 'CryoPulseDevices';
+const ALERTS_TABLE = process.env.ALERTS_TABLE || 'CryoPulseAlertsHistory';
 const SNS_TOPIC_ARN = process.env.SNS_TOPIC_ARN;
 
 let cachedSdk = null;
@@ -38,6 +39,7 @@ export async function processReadingEvent(event, clients = null, env = process.e
 
   const readingsTable = env.READINGS_TABLE || READINGS_TABLE;
   const devicesTable = env.DEVICES_TABLE || DEVICES_TABLE;
+  const alertsTable = env.ALERTS_TABLE || ALERTS_TABLE;
   const snsTopicArn = env.SNS_TOPIC_ARN || SNS_TOPIC_ARN;
 
   if (!event || (!event.deviceId && !event.topicDeviceId)) {
@@ -108,16 +110,27 @@ export async function processReadingEvent(event, clients = null, env = process.e
     }
   }
 
-  // 5) Publish any raised alerts to SNS (one email per incident)
-  if (result.alerts.length > 0 && snsTopicArn) {
+  // 5) Persist alert history and publish to SNS (one email per incident)
+  if (result.alerts.length > 0) {
+    const ttl90d = Math.floor(Date.now() / 1000) + 90 * 24 * 60 * 60;
     for (const alert of result.alerts) {
-      await sns.send(
-        new PublishCmd({
-          TopicArn: snsTopicArn,
-          Subject: `CryoPulse ${alert.type}: ${alert.deviceId}`.slice(0, 100),
-          Message: alert.message,
-        })
-      );
+      if (env.WRITE_ALERTS_HISTORY !== 'false') {
+        await ddb.send(
+          new PutCmd({
+            TableName: alertsTable,
+            Item: { ...alert, expiresAt: ttl90d },
+          })
+        );
+      }
+      if (snsTopicArn) {
+        await sns.send(
+          new PublishCmd({
+            TopicArn: snsTopicArn,
+            Subject: `CryoPulse ${alert.type}: ${alert.deviceId}`.slice(0, 100),
+            Message: alert.message,
+          })
+        );
+      }
     }
   }
 

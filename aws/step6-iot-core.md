@@ -1,6 +1,6 @@
 # Step 6 — AWS IoT Core Thing, X.509 Certs, Policy & Rule
 
-Region: **Mumbai (`ap-south-1`)** | Device: **`shop01`** | Topic: **`cryopulse/shop01/temp`**
+Region: **Mumbai (`ap-southeast-2`)** | Device: **`shop01`** | Topic: **`cryopulse/shop01/temp`**
 
 > Security rule from the proposal: **each device gets its own X.509 certificate** with a policy restricted to its own MQTT topic (`cryopulse/<deviceId>/temp`).
 
@@ -11,7 +11,7 @@ Replace `YOUR_ACCOUNT_ID` in `aws/iot-device-policy.json` and `aws/iot-topic-rul
 ## 1. Register the Thing (`shop01`)
 
 ```powershell
-aws iot create-thing --thing-name shop01 --region ap-south-1
+aws iot create-thing --thing-name shop01 --region ap-southeast-2
 ```
 
 ## 2. Create X.509 Certificate & Download Keys into `./certs/`
@@ -21,7 +21,7 @@ aws iot create-keys-and-certificate `
   --set-as-active `
   --certificate-pem-outfile certs/device-certificate.pem.crt `
   --private-key-outfile certs/private.pem.key `
-  --region ap-south-1
+  --region ap-southeast-2
 ```
 Save the printed `certificateArn`!
 
@@ -40,25 +40,25 @@ Invoke-WebRequest `
 aws iot create-policy `
   --policy-name CryoPulseShop01Policy `
   --policy-document file://aws/iot-device-policy.json `
-  --region ap-south-1
+  --region ap-southeast-2
 
 aws iot attach-policy `
   --policy-name CryoPulseShop01Policy `
   --target YOUR_CERTIFICATE_ARN `
-  --region ap-south-1
+  --region ap-southeast-2
 
 aws iot attach-thing-principal `
   --thing-name shop01 `
   --principal YOUR_CERTIFICATE_ARN `
-  --region ap-south-1
+  --region ap-southeast-2
 ```
 
 ## 4. Get Your IoT Core ATS Endpoint
 
 ```powershell
-aws iot describe-endpoint --endpoint-type iot:Data-ATS --region ap-south-1
+aws iot describe-endpoint --endpoint-type iot:Data-ATS --region ap-southeast-2
 ```
-Copy `endpointAddress` (looks like `xxxxxx-ats.iot.ap-south-1.amazonaws.com`) into your `.env` file as `IOT_ENDPOINT=...`.
+Copy `endpointAddress` (looks like `xxxxxx-ats.iot.ap-southeast-2.amazonaws.com`) into your `.env` file as `IOT_ENDPOINT=...`.
 
 ## 5. Create the IoT Rule → Lambda
 
@@ -67,7 +67,7 @@ Copy `endpointAddress` (looks like `xxxxxx-ats.iot.ap-south-1.amazonaws.com`) in
 aws iot create-topic-rule `
   --rule-name CryoPulseToLambda `
   --topic-rule-payload file://aws/iot-topic-rule.json `
-  --region ap-south-1
+  --region ap-southeast-2
 
 # Allow IoT Core to invoke your Lambda
 aws lambda add-permission `
@@ -75,8 +75,8 @@ aws lambda add-permission `
   --statement-id AllowIoTCoreInvoke `
   --action lambda:InvokeFunction `
   --principal iot.amazonaws.com `
-  --source-arn arn:aws:iot:ap-south-1:YOUR_ACCOUNT_ID:rule/CryoPulseToLambda `
-  --region ap-south-1
+  --source-arn arn:aws:iot:ap-southeast-2:YOUR_ACCOUNT_ID:rule/CryoPulseToLambda `
+  --region ap-southeast-2
 ```
 
 ## 6. Test in AWS Console MQTT Test Client

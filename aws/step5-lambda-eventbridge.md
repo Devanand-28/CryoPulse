@@ -1,6 +1,6 @@
 # Step 5 — Deploy Node.js Lambdas & EventBridge Offline Check
 
-Region: **Mumbai (`ap-south-1`)** | Runtime: **`nodejs20.x`** (or `nodejs22.x`)
+Region: **Mumbai (`ap-southeast-2`)** | Runtime: **`nodejs20.x`** (or `nodejs22.x`)
 
 Both Lambda functions live inside `lambda/` and share the exact same CryoPulse alert engine (`alert-engine-core.js`). No `npm install` is required in `lambda/` because AWS SDK v3 is bundled in Node.js 20+/22+ Lambda runtimes.
 
@@ -50,8 +50,8 @@ aws lambda create-function `
   --handler ingest-reading.handler `
   --zip-file fileb://aws/cryopulse-lambda.zip `
   --timeout 10 `
-  --environment "Variables={READINGS_TABLE=CryoPulseReadings,DEVICES_TABLE=CryoPulseDevices,SNS_TOPIC_ARN=arn:aws:sns:ap-south-1:YOUR_ACCOUNT_ID:CryoPulseAlerts}" `
-  --region ap-south-1
+  --environment "Variables={READINGS_TABLE=CryoPulseReadings,DEVICES_TABLE=CryoPulseDevices,SNS_TOPIC_ARN=arn:aws:sns:ap-southeast-2:YOUR_ACCOUNT_ID:CryoPulseAlerts}" `
+  --region ap-southeast-2
 
 # Scheduled Offline Check Lambda
 aws lambda create-function `
@@ -61,8 +61,8 @@ aws lambda create-function `
   --handler check-offline.handler `
   --zip-file fileb://aws/cryopulse-lambda.zip `
   --timeout 10 `
-  --environment "Variables={DEVICES_TABLE=CryoPulseDevices,SNS_TOPIC_ARN=arn:aws:sns:ap-south-1:YOUR_ACCOUNT_ID:CryoPulseAlerts}" `
-  --region ap-south-1
+  --environment "Variables={DEVICES_TABLE=CryoPulseDevices,SNS_TOPIC_ARN=arn:aws:sns:ap-southeast-2:YOUR_ACCOUNT_ID:CryoPulseAlerts}" `
+  --region ap-southeast-2
 ```
 
 ---
@@ -74,20 +74,20 @@ aws events put-rule `
   --name CryoPulseOfflineEveryMinute `
   --schedule-expression "rate(1 minute)" `
   --state ENABLED `
-  --region ap-south-1
+  --region ap-southeast-2
 
 aws lambda add-permission `
   --function-name CryoPulseCheckOffline `
   --statement-id AllowEventBridgeInvoke `
   --action lambda:InvokeFunction `
   --principal events.amazonaws.com `
-  --source-arn arn:aws:events:ap-south-1:YOUR_ACCOUNT_ID:rule/CryoPulseOfflineEveryMinute `
-  --region ap-south-1
+  --source-arn arn:aws:events:ap-southeast-2:YOUR_ACCOUNT_ID:rule/CryoPulseOfflineEveryMinute `
+  --region ap-southeast-2
 
 aws events put-targets `
   --rule CryoPulseOfflineEveryMinute `
-  --targets "Id=1,Arn=arn:aws:lambda:ap-south-1:YOUR_ACCOUNT_ID:function:CryoPulseCheckOffline" `
-  --region ap-south-1
+  --targets "Id=1,Arn=arn:aws:lambda:ap-southeast-2:YOUR_ACCOUNT_ID:function:CryoPulseCheckOffline" `
+  --region ap-southeast-2
 ```
 
 ---

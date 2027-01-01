@@ -23,7 +23,8 @@
       ],
       "Resource": [
         "arn:aws:dynamodb:ap-southeast-2:744376313099:table/CryoPulseReadings",
-        "arn:aws:dynamodb:ap-southeast-2:744376313099:table/CryoPulseDevices"
+        "arn:aws:dynamodb:ap-southeast-2:744376313099:table/CryoPulseDevices",
+        "arn:aws:dynamodb:ap-southeast-2:744376313099:table/CryoPulseAlertsHistory"
       ]
     },
     {

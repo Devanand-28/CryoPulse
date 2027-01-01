@@ -651,8 +651,8 @@
       </div>
     </section>
 
-    <!-- Clean collapsible demo bench (collapsed by default for real shop view) -->
-    <details class="panel">
+    <!-- Clean collapsible demo bench (collapsed by default for real shop view; hidden in live AWS mode) -->
+    <details class="panel" id="testBenchPanel">
       <summary>Test Bench — Simulate Readings (for Demo &amp; Testing)</summary>
       <div class="panel-body">
         <button class="btn" onclick="sendDemo(4.6)">Normal (4.6°C)</button>
@@ -1020,6 +1020,10 @@ Sketches:
           : 'Alerts: console log (optional Telegram token in .env)';
       if (data.mode === 'aws') {
         document.getElementById('btnReset').style.display = 'none';
+        document.getElementById('testBenchPanel').style.display = 'none';
+      } else {
+        document.getElementById('btnReset').style.display = '';
+        document.getElementById('testBenchPanel').style.display = '';
       }
       document.getElementById('updatedAt').textContent = `Updated ${new Date().toLocaleTimeString()}`;
     }
@@ -1090,18 +1094,47 @@ Sketches:
       if (lastSummary) renderAll(lastSummary);
     };
     document.getElementById('presetPicker').onchange = async (e) => {
-      productPreset = e.target.value;
-      const preset = PRESETS[productPreset] || PRESETS.Vaccines;
-      await fetch(apiUrl('/api/device-config'), {
+      const nextPreset = e.target.value;
+      const preset = PRESETS[nextPreset] || PRESETS.Vaccines;
+      const headers = { 'Content-Type': 'application/json' };
+      if (lastSummary?.authRequiredForConfig) {
+        let key = sessionStorage.getItem('cryopulse_admin_key') || '';
+        if (!key) {
+          key = window.prompt('Enter CryoPulse Admin API Key to update fridge limits:') || '';
+          if (!key) {
+            e.target.value = productPreset;
+            return;
+          }
+        }
+        headers['x-api-key'] = key;
+      }
+
+      const res = await fetch(apiUrl('/api/device-config'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           deviceId: activeDeviceId || 'shop01',
-          productLabel: productPreset,
+          productLabel: nextPreset,
           minTempC: preset.minTempC,
           maxTempC: preset.maxTempC,
         }),
       });
+
+      if (!res.ok) {
+        if (res.status === 401) {
+          sessionStorage.removeItem('cryopulse_admin_key');
+          window.alert('Invalid Admin API key — limits not updated.');
+        } else {
+          window.alert(`Could not update limits (HTTP ${res.status}).`);
+        }
+        e.target.value = productPreset;
+        return;
+      }
+
+      if (headers['x-api-key']) {
+        sessionStorage.setItem('cryopulse_admin_key', headers['x-api-key']);
+      }
+      productPreset = nextPreset;
       await loadSummary();
     };
     document.getElementById('btnExport').onclick = exportCsv;

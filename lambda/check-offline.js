@@ -2,6 +2,7 @@ import { evaluateOffline } from './alert-engine.js';
 
 const region = process.env.AWS_REGION || 'ap-south-1';
 const DEVICES_TABLE = process.env.DEVICES_TABLE || 'CryoPulseDevices';
+const ALERTS_TABLE = process.env.ALERTS_TABLE || 'CryoPulseAlertsHistory';
 const SNS_TOPIC_ARN = process.env.SNS_TOPIC_ARN;
 
 let cachedSdk = null;
@@ -40,6 +41,7 @@ export async function runOfflineCheck(
   const PublishCmd = sdk.PublishCommand;
 
   const devicesTable = env.DEVICES_TABLE || DEVICES_TABLE;
+  const alertsTable = env.ALERTS_TABLE || ALERTS_TABLE;
   const snsTopicArn = env.SNS_TOPIC_ARN || SNS_TOPIC_ARN;
 
   const scanRes = await ddb.send(new ScanCmd({ TableName: devicesTable }));
@@ -71,6 +73,16 @@ export async function runOfflineCheck(
         continue;
       }
       throw err;
+    }
+
+    if (env.WRITE_ALERTS_HISTORY !== 'false') {
+      const ttl90d = Math.floor(Date.now() / 1000) + 90 * 24 * 60 * 60;
+      await ddb.send(
+        new PutCmd({
+          TableName: alertsTable,
+          Item: { ...alert, expiresAt: ttl90d },
+        })
+      );
     }
 
     if (snsTopicArn) {

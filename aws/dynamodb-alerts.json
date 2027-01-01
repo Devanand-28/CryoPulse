@@ -1,0 +1,16 @@
+{
+  "TableName": "CryoPulseAlertsHistory",
+  "BillingMode": "PAY_PER_REQUEST",
+  "AttributeDefinitions": [
+    { "AttributeName": "deviceId", "AttributeType": "S" },
+    { "AttributeName": "time", "AttributeType": "S" }
+  ],
+  "KeySchema": [
+    { "AttributeName": "deviceId", "KeyType": "HASH" },
+    { "AttributeName": "time", "KeyType": "RANGE" }
+  ],
+  "Tags": [
+    { "Key": "Project", "Value": "CryoPulse" },
+    { "Key": "Environment", "Value": "demo" }
+  ]
+}

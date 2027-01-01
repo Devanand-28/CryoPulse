@@ -1,6 +1,6 @@
 # Step 4 — Amazon SNS Email Alerts & DynamoDB Tables
 
-Region: **Mumbai (`ap-south-1`)**
+Region: **Mumbai (`ap-southeast-2`)**
 
 > Run these commands **after** you log in to AWS (`aws sts get-caller-identity` succeeds).  
 > All resources here use on-demand / free-tier-friendly settings (`PAY_PER_REQUEST` DynamoDB, standard SNS email).
@@ -12,24 +12,24 @@ Region: **Mumbai (`ap-south-1`)**
 ### Via AWS CLI
 ```powershell
 # 1) Create the topic (copy the returned TopicArn)
-aws sns create-topic --name CryoPulseAlerts --region ap-south-1
+aws sns create-topic --name CryoPulseAlerts --region ap-southeast-2
 
 # 2) Subscribe your email address (replace with your real email and TopicArn)
 aws sns subscribe `
-  --topic-arn arn:aws:sns:ap-south-1:YOUR_ACCOUNT_ID:CryoPulseAlerts `
+  --topic-arn arn:aws:sns:ap-southeast-2:YOUR_ACCOUNT_ID:CryoPulseAlerts `
   --protocol email `
   --notification-endpoint your-email@example.com `
-  --region ap-south-1
+  --region ap-southeast-2
 ```
 
 3. Open your email inbox and click **Confirm subscription**.
 4. Send a quick test message:
 ```powershell
 aws sns publish `
-  --topic-arn arn:aws:sns:ap-south-1:YOUR_ACCOUNT_ID:CryoPulseAlerts `
+  --topic-arn arn:aws:sns:ap-southeast-2:YOUR_ACCOUNT_ID:CryoPulseAlerts `
   --subject "CryoPulse Test" `
   --message "SNS email alerts are working!" `
-  --region ap-south-1
+  --region ap-southeast-2
 ```
 
 ### Via AWS Console (alternative)
@@ -46,30 +46,30 @@ aws sns publish `
 # Readings history table (PK: deviceId, SK: time)
 aws dynamodb create-table `
   --cli-input-json file://aws/dynamodb-readings.json `
-  --region ap-south-1
+  --region ap-southeast-2
 
 # Device settings & alert state table (PK: deviceId)
 aws dynamodb create-table `
   --cli-input-json file://aws/dynamodb-devices.json `
-  --region ap-south-1
+  --region ap-southeast-2
 
 # Seed shop01 with default 2°C–8°C vaccine limits
 aws dynamodb put-item `
   --table-name CryoPulseDevices `
   --item file://aws/seed-device.json `
-  --region ap-south-1
+  --region ap-southeast-2
 ```
 
 > **Tip for demo mode:** Edit `breachDelayMin` to `2`, `stillUnsafeMin` to `4`, and `offlineAfterMin` to `2` in `CryoPulseDevices` so alerts fire quickly during your live demo!
 
 ### Verify tables & enable 90-day TTL (prevents unbounded storage growth)
 ```powershell
-aws dynamodb list-tables --region ap-south-1
-aws dynamodb get-item --table-name CryoPulseDevices --key '{"deviceId":{"S":"shop01"}}' --region ap-south-1
+aws dynamodb list-tables --region ap-southeast-2
+aws dynamodb get-item --table-name CryoPulseDevices --key '{"deviceId":{"S":"shop01"}}' --region ap-southeast-2
 
 # Optional: auto-delete readings older than 90 days (Lambda sets expiresAt)
 aws dynamodb update-time-to-live `
   --table-name CryoPulseReadings `
   --time-to-live-specification "Enabled=true, AttributeName=expiresAt" `
-  --region ap-south-1
+  --region ap-southeast-2
 ```

@@ -17,8 +17,8 @@ Copy-Item .env.example .env
 ```
 
 Edit `.env` and fill in your real values from Step 6:
-- `IOT_ENDPOINT=xxxxxx-ats.iot.ap-south-1.amazonaws.com`
-- `SNS_TOPIC_ARN=arn:aws:sns:ap-south-1:YOUR_ACCOUNT_ID:CryoPulseAlerts`
+- `IOT_ENDPOINT=xxxxxx-ats.iot.ap-southeast-2.amazonaws.com`
+- `SNS_TOPIC_ARN=arn:aws:sns:ap-southeast-2:YOUR_ACCOUNT_ID:CryoPulseAlerts`
 - Confirm cert paths match files inside `./certs/`:
   - `IOT_CERT_PATH=./certs/device-certificate.pem.crt`
   - `IOT_KEY_PATH=./certs/private.pem.key`
@@ -73,19 +73,19 @@ aws dynamodb query `
   --expression-attribute-values '{":id":{"S":"shop01"}}' `
   --no-scan-index-forward `
   --limit 10 `
-  --region ap-south-1
+  --region ap-southeast-2
 
 # Current device alert state
 aws dynamodb get-item `
   --table-name CryoPulseDevices `
   --key '{"deviceId":{"S":"shop01"}}' `
-  --region ap-south-1
+  --region ap-southeast-2
 
 # Tail Lambda logs if something fails
-aws logs tail /aws/lambda/CryoPulseIngestReading --since 10m --region ap-south-1
+aws logs tail /aws/lambda/CryoPulseIngestReading --since 10m --region ap-southeast-2
 ```
 
 ---
 
 ## Demo Reset Tip
-Before a live demo, clear `alertState` back to `"NORMAL"` (or run `aws dynamodb put-item --table-name CryoPulseDevices --item file://aws/seed-device.json --region ap-south-1`).
+Before a live demo, clear `alertState` back to `"NORMAL"` (or run `aws dynamodb put-item --table-name CryoPulseDevices --item file://aws/seed-device.json --region ap-southeast-2`).

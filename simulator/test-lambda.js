@@ -11,6 +11,7 @@ class MockCmd {
 
 function createMockClients({ failFirstConditionalPut = false } = {}) {
   const readings = [];
+  const alertsHistory = [];
   const devices = new Map();
   const snsMessages = [];
   let conditionalFailedOnce = false;
@@ -26,6 +27,10 @@ function createMockClients({ failFirstConditionalPut = false } = {}) {
       if (cmd.type === 'PutCommand') {
         if (cmd.input.TableName === 'CryoPulseReadings') {
           readings.push(cmd.input.Item);
+          return {};
+        }
+        if (cmd.input.TableName === 'CryoPulseAlertsHistory') {
+          alertsHistory.push(cmd.input.Item);
           return {};
         }
         if (cmd.input.TableName === 'CryoPulseDevices') {
@@ -52,6 +57,7 @@ function createMockClients({ failFirstConditionalPut = false } = {}) {
 
   return {
     readings,
+    alertsHistory,
     devices,
     snsMessages,
     clients: {
@@ -109,8 +115,9 @@ async function main() {
     );
     assert.equal(r2.alertsSent, 1);
     assert.equal(mock.snsMessages.length, 1);
+    assert.equal(mock.alertsHistory.length, 1);
     assert.match(mock.snsMessages[0].Subject, /HIGH/);
-    console.log('  PASS  2. Retries ConditionalCheckFailedException and sends 1 SNS HIGH alert');
+    console.log('  PASS  2. Retries ConditionalCheckFailedException, saves alert history, sends 1 SNS HIGH alert');
   }
 
   // 3. check-offline uses server clock (lastServerSeen) and skips concurrent collision gracefully
