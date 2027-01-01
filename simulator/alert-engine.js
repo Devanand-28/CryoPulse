@@ -142,6 +142,12 @@ export function evaluateReading(prevState, rawReading, options = {}) {
     return { nextState: state, alerts, savedRecord, skippedLiveChecks: true };
   }
 
+  // Out-of-order guard: never let an older live packet rewind lastSeen / lastTempC
+  if (state.lastSeen && Date.parse(time) < Date.parse(state.lastSeen)) {
+    savedRecord.outOfOrder = true;
+    return { nextState: state, alerts, savedRecord, skippedLiveChecks: true };
+  }
+
   const wasOffline = state.alertState === 'OFFLINE';
   state.lastSeen = time;
   state.lastServerSeen = receivedAt;

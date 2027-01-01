@@ -3,107 +3,62 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CryoPulse — Cold-Chain Monitor</title>
+  <title>CryoPulse — Cold-Chain Temperature Monitor</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23111827'/%3E%3Cpath d='M30 20h-4l-3 9L17 11l-3 9h-4' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg: #03070d;
-      --glass: rgba(16, 30, 48, 0.56);
-      --border: rgba(186, 230, 253, 0.14);
-      --border-soft: rgba(186, 230, 253, 0.08);
-      --ink: #f3f9ff;
-      --ink-dim: rgba(214, 234, 250, 0.66);
-      --ink-mute: rgba(196, 221, 244, 0.40);
+      --bg: #f3f5f7;
+      --card: #ffffff;
+      --subtle: #f8fafb;
+      --border: #dfe4ea;
+      --border-strong: #c8d0da;
+      --ink: #111827;
+      --ink-2: #374151;
+      --muted: #6b7280;
 
-      --ice: #38bdf8;
-      --cyan: #22d3ee;
-      --frost: #bae6fd;
-      --teal: #14b8a6;
-      --emerald: #34d399;
-      --indigo: #818cf8;
-      --amber: #fbbf24;
-      --crit: #ff4d63;
+      --safe: #157347;
+      --safe-bg: #eaf6ef;
+      --safe-border: #b6dfc5;
 
-      --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+      --warn: #9a5700;
+      --warn-bg: #fff6e5;
+      --warn-border: #f3d08b;
+
+      --crit: #b91c1c;
+      --crit-bg: #fef0f0;
+      --crit-border: #f5bcbc;
+
+      --accent: #0f766e;
       --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
     }
 
     * { box-sizing: border-box; }
 
-    html, body {
+    body {
       margin: 0;
-      padding: 0;
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--ink);
       font-family: var(--sans);
       font-size: 14px;
-      line-height: 1.4;
-      overflow-x: hidden;
+      line-height: 1.45;
+      color: var(--ink);
+      background: var(--bg);
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Ambient arctic grid + atmospheric glow */
-    .stage-bg {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      background:
-        radial-gradient(58% 54% at 50% 47%, rgba(14, 165, 233, 0.22) 0%, rgba(8, 72, 112, 0.16) 38%, rgba(3, 7, 13, 0) 72%),
-        radial-gradient(36% 32% at 78% 74%, rgba(34, 211, 238, 0.11) 0%, transparent 72%),
-        linear-gradient(to right, rgba(186, 230, 253, 0.028) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(186, 230, 253, 0.028) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
-      transition: background 0.5s ease;
-    }
-    body.state-warn .stage-bg {
-      background:
-        radial-gradient(58% 54% at 50% 47%, rgba(245, 158, 11, 0.22) 0%, rgba(112, 62, 8, 0.16) 38%, rgba(3, 7, 13, 0) 72%),
-        radial-gradient(36% 32% at 78% 74%, rgba(251, 191, 36, 0.12) 0%, transparent 72%),
-        linear-gradient(to right, rgba(255, 235, 196, 0.025) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 235, 196, 0.025) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
-    }
-    body.state-breach .stage-bg {
-      background:
-        radial-gradient(60% 56% at 50% 47%, rgba(255, 62, 86, 0.28) 0%, rgba(110, 14, 28, 0.20) 38%, rgba(3, 7, 13, 0) 72%),
-        radial-gradient(36% 32% at 78% 74%, rgba(255, 77, 99, 0.15) 0%, transparent 72%),
-        linear-gradient(to right, rgba(255, 200, 210, 0.025) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 200, 210, 0.025) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
-    }
-
-    #orbCanvas {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -44%);
-      width: min(840px, 95vw);
-      height: min(840px, 95vw);
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    .app {
-      position: relative;
-      z-index: 2;
-      min-height: 100vh;
-      max-width: 1400px;
+    .wrap {
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 18px 28px 26px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      padding: 16px 20px 40px;
     }
 
-    /* TOP BAR */
-    .topbar {
+    /* Header */
+    header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 4px 0 12px;
+      gap: 12px;
       flex-wrap: wrap;
+      margin-bottom: 16px;
     }
 
     .brand {
@@ -111,1187 +66,714 @@
       align-items: center;
       gap: 10px;
     }
-    .brand-icon {
-      width: 28px;
-      height: 28px;
+    .logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #fff;
       display: grid;
       place-items: center;
-    }
-    .brand-name {
-      font-size: 19px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: #fff;
-    }
-    .brand-tag {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      color: var(--cyan);
-      padding: 2px 7px;
-      border-radius: 999px;
-      border: 1px solid rgba(34, 211, 238, 0.35);
-      background: rgba(34, 211, 238, 0.1);
-      margin-left: 2px;
-    }
-    .brand-sep {
-      width: 1px;
-      height: 18px;
-      background: rgba(186, 230, 253, 0.16);
-      margin-left: 8px;
-    }
-
-    .nav-dots {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      flex-wrap: wrap;
-    }
-    .nav-item {
-      background: none;
-      border: 0;
-      color: var(--ink-dim);
-      font-family: var(--sans);
-      font-size: 12.5px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 2px;
-      position: relative;
-      transition: color 0.15s;
-    }
-    .nav-item .ndot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
       flex-shrink: 0;
     }
-    .nav-item:hover,
-    .nav-item.active { color: #fff; }
-    .nav-item.active::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -2px;
-      height: 2px;
-      border-radius: 2px;
-      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
-      box-shadow: 0 0 10px var(--cyan);
-    }
-
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-    .icon-btn {
-      position: relative;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.045);
-      color: var(--ink-dim);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      backdrop-filter: blur(12px);
-      transition: background 0.15s, color 0.15s, border-color 0.15s;
-    }
-    .icon-btn:hover {
-      background: rgba(186, 230, 253, 0.14);
-      color: #fff;
-      border-color: rgba(186, 230, 253, 0.34);
-    }
-    .icon-btn.active {
-      color: var(--cyan);
-      border-color: rgba(34, 211, 238, 0.45);
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
-    }
-    .bell-badge {
-      position: absolute;
-      top: -3px;
-      right: -3px;
-      min-width: 16px;
-      height: 16px;
-      border-radius: 999px;
-      background: var(--crit);
-      color: #fff;
-      font-family: var(--mono);
-      font-size: 9px;
-      font-weight: 700;
-      display: none;
-      place-items: center;
-      padding: 0 4px;
-    }
-    .bell-badge.show { display: grid; }
-
-    .cta-pill {
-      border: 0;
-      border-radius: 999px;
-      padding: 8px 18px;
-      font-family: var(--sans);
-      font-size: 12.5px;
-      font-weight: 600;
-      color: #03131f;
-      background: linear-gradient(135deg, #bae6fd 0%, #38bdf8 52%, #22d3ee 100%);
-      box-shadow: 0 6px 22px rgba(56, 189, 248, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      transition: transform 0.14s, box-shadow 0.14s;
-    }
-    .cta-pill:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 10px 28px rgba(34, 211, 238, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-    }
-    body.state-breach .cta-pill {
-      color: #fff;
-      background: linear-gradient(135deg, #ff7a8a 0%, #ff4d63 60%, #e11d48 100%);
-      box-shadow: 0 6px 22px rgba(255, 77, 99, 0.45);
-    }
-
-    .avatar-ring {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(186, 230, 253, 0.48);
-      background: linear-gradient(145deg, #0d2538, #07131e);
-      display: grid;
-      place-items: center;
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--frost);
-    }
-
-    /* MIDDLE ORB STAGE */
-    .orb-stage {
-      position: relative;
-      flex: 1;
-      min-height: 330px;
-      display: grid;
-      grid-template-columns: 52px 1fr 220px;
-      align-items: center;
-      gap: 14px;
-      padding: 8px 0 14px;
-    }
-
-    /* Left slim control rail */
-    .rail {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 6px;
-      border-radius: 999px;
-      background: rgba(12, 26, 42, 0.55);
-      border: 1px solid var(--border-soft);
-      backdrop-filter: blur(14px);
-      align-self: start;
-      margin-top: 8px;
-    }
-    .rail-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 0;
-      background: transparent;
-      color: var(--ink-dim);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      position: relative;
-      transition: background 0.15s, color 0.15s;
-    }
-    .rail-btn:hover {
-      background: rgba(186, 230, 253, 0.14);
-      color: #fff;
-    }
-    .rail-btn[data-tip]::after {
-      content: attr(data-tip);
-      position: absolute;
-      left: 44px;
-      background: rgba(8, 20, 32, 0.96);
-      color: #fff;
-      border: 1px solid var(--border);
-      padding: 4px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      white-space: nowrap;
-      opacity: 0;
-      pointer-events: none;
-      transform: translateX(-4px);
-      transition: opacity 0.12s, transform 0.12s;
-      z-index: 30;
-    }
-    .rail-btn:hover::after { opacity: 1; transform: translateX(0); }
-
-    /* Floating glass architecture nodes on the cryo orb */
-    .nodes-field {
-      position: relative;
-      width: 100%;
-      height: 310px;
-    }
-
-    .orb-node {
-      position: absolute;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 7px 5px 6px;
-      border-radius: 999px;
-      background: rgba(8, 24, 38, 0.62);
-      border: 1px solid rgba(186, 230, 253, 0.22);
-      backdrop-filter: blur(14px);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
-      animation: floatY 6.5s ease-in-out infinite;
-    }
-    .orb-node:hover {
-      transform: translateY(-3px) scale(1.03);
-      border-color: rgba(186, 230, 253, 0.5);
-      background: rgba(12, 34, 54, 0.78);
-    }
-    .orb-node.selected {
-      border-color: rgba(56, 189, 248, 0.85);
-      box-shadow: 0 0 24px rgba(56, 189, 248, 0.32), 0 8px 28px rgba(0, 0, 0, 0.48);
-    }
-    .node-ico {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: rgba(186, 230, 253, 0.12);
-      border: 1px solid rgba(186, 230, 253, 0.26);
-      display: grid;
-      place-items: center;
-      font-family: var(--mono);
-      font-size: 9.5px;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-    .node-pill {
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 10px;
-      font-weight: 600;
-      font-family: var(--mono);
-      letter-spacing: 0.01em;
-      color: #fff;
-    }
-    .p-cyan { background: linear-gradient(135deg, #0284c7, #22d3ee); }
-    .p-teal { background: linear-gradient(135deg, #0f766e, #2dd4bf); }
-    .p-indigo { background: linear-gradient(135deg, #4338ca, #818cf8); }
-    .p-emerald { background: linear-gradient(135deg, #047857, #34d399); }
-    .p-amber { background: linear-gradient(135deg, #b45309, #fbbf24); }
-    .p-crit { background: linear-gradient(135deg, #be123c, #ff4d63); }
-
-    @keyframes floatY {
-      0%, 100% { margin-top: 0; }
-      50% { margin-top: -6px; }
-    }
-
-    /* Right chapter rail */
-    .chapter-rail {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      text-align: right;
-      align-self: start;
-      padding-top: 12px;
-      padding-right: 4px;
-    }
-    .chapter { cursor: pointer; transition: opacity 0.2s; }
-    .chapter.dim { opacity: 0.48; }
-    .chapter.dim2 { opacity: 0.28; }
-    .chapter:hover { opacity: 1; }
-    .chapter-top {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--ink-dim);
-      margin-bottom: 2px;
-    }
-    .chapter-num {
-      font-family: var(--mono);
-      font-size: 13px;
-      color: #fff;
-      font-weight: 500;
-    }
-    .chapter-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--cyan);
-      box-shadow: 0 0 8px var(--cyan);
-    }
-    body.state-breach .chapter-dot {
-      background: var(--crit);
-      box-shadow: 0 0 8px var(--crit);
-    }
-    .chapter-val {
-      font-family: var(--mono);
+    .brand h1 {
+      margin: 0;
       font-size: 18px;
-      font-weight: 500;
+      font-weight: 700;
       letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-      color: #fff;
+      line-height: 1.1;
     }
-    .chapter-val span {
-      font-size: 11px;
-      color: var(--ink-mute);
-      margin-left: 3px;
-    }
-
-    /* LOWER HERO ROW */
-    .lower-hero {
-      display: grid;
-      grid-template-columns: 310px 1fr 296px;
-      gap: 24px;
-      align-items: end;
-      margin-top: 4px;
-      margin-bottom: 26px;
-    }
-
-    .readout-col { padding-left: 8px; }
-    .readout-meta {
+    .brand-meta {
+      font-size: 12px;
+      color: var(--muted);
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 4px;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--safe);
+      display: inline-block;
+    }
+    .dot-live.paused { background: #9ca3af; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       flex-wrap: wrap;
     }
-    .meta-lbl {
-      font-size: 12px;
-      color: var(--ink-dim);
+
+    select, .btn {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-2);
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 7px 11px;
+      cursor: pointer;
     }
-    .delta-pill {
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 10.5px;
-      font-weight: 600;
-      font-family: var(--mono);
-      color: #031521;
-      background: linear-gradient(135deg, #bae6fd, #38bdf8);
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
-    }
-    .delta-pill.safe {
-      color: #041e16;
-      background: linear-gradient(135deg, #6ee7b7, #2dd4bf);
-      box-shadow: 0 0 16px rgba(45, 212, 191, 0.32);
-    }
-    .delta-pill.warn {
-      color: #1f1302;
-      background: linear-gradient(135deg, #fde68a, #f59e0b);
-      box-shadow: 0 0 16px rgba(245, 158, 11, 0.38);
-    }
-    .delta-pill.crit {
-      color: #fff;
-      background: linear-gradient(135deg, #ff3352, #fb7185);
-      box-shadow: 0 0 18px rgba(255, 51, 82, 0.5);
+    .btn:hover, select:hover { background: var(--subtle); color: var(--ink); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.primary:hover { background: #0d625b; }
+    .btn.danger-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn.danger-ghost:hover { background: var(--crit-bg); color: var(--crit); }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
     }
 
-    .big-num-row {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
+    /* Status Hero Banner */
+    .status-banner {
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      border-left: 5px solid var(--safe);
+      display: grid;
+      grid-template-columns: minmax(220px, 1.1fr) minmax(240px, 1.2fr) minmax(220px, 1fr);
+      gap: 20px;
+      align-items: center;
+    }
+    .status-banner.SAFE { background: var(--safe-bg); border-color: var(--safe-border); border-left-color: var(--safe); }
+    .status-banner.WATCH { background: var(--warn-bg); border-color: var(--warn-border); border-left-color: var(--warn); }
+    .status-banner.ALERT { background: var(--crit-bg); border-color: var(--crit-border); border-left-color: var(--crit); }
+    .status-banner.IDLE { background: var(--card); border-color: var(--border); border-left-color: #9ca3af; }
+
+    .status-badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .status-badge.SAFE { background: var(--safe); color: #fff; }
+    .status-badge.WATCH { background: var(--warn); color: #fff; }
+    .status-badge.ALERT { background: var(--crit); color: #fff; }
+    .status-badge.IDLE { background: #6b7280; color: #fff; }
+
+    .temp-big {
+      font-family: var(--mono);
       font-variant-numeric: tabular-nums;
+      font-size: 48px;
+      font-weight: 700;
       line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--ink);
     }
-    .big-num {
-      font-size: 58px;
-      font-weight: 300;
-      letter-spacing: -0.04em;
-      color: #fff;
+    .temp-big span { font-size: 22px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+    .status-msg {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--ink-2);
     }
-    .big-unit {
-      font-size: 21px;
-      font-weight: 300;
-      color: var(--ink-dim);
+
+    /* Linear gauge */
+    .gauge-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      margin-bottom: 6px;
     }
-    .readout-note {
-      font-size: 11.5px;
-      color: var(--ink-dim);
-      margin: 6px 0 18px;
+    .gauge-track {
+      position: relative;
+      height: 12px;
+      border-radius: 99px;
+      background: #e5e7eb;
+      overflow: hidden;
+      border: 1px solid rgba(0,0,0,0.06);
     }
-    .sub-grid {
+    .gauge-safe {
+      position: absolute;
+      top: 0; bottom: 0;
+      background: #86efac;
+    }
+    .gauge-marker {
+      position: absolute;
+      top: -2px;
+      width: 4px;
+      height: 16px;
+      background: var(--ink);
+      border-radius: 2px;
+      transform: translateX(-50%);
+      display: none;
+    }
+    .gauge-marker.out { background: var(--crit); }
+    .gauge-scale {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .confirm-bar {
+      margin-top: 10px;
+      display: none;
+    }
+    .confirm-bar.show { display: block; }
+    .confirm-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--warn);
+      margin-bottom: 4px;
+    }
+    .status-banner.ALERT .confirm-top { color: var(--crit); }
+    .confirm-track { height: 6px; border-radius: 99px; background: rgba(0,0,0,0.1); overflow: hidden; }
+    .confirm-fill { height: 100%; background: var(--warn); transition: width 0.25s; }
+    .status-banner.ALERT .confirm-fill { background: var(--crit); }
+
+    /* Compact key-value metrics inside banner */
+    .kv-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px 18px;
+      gap: 10px 14px;
+      border-left: 1px solid rgba(0,0,0,0.08);
+      padding-left: 18px;
     }
-    .sub-item .sk {
-      font-size: 10.5px;
-      color: var(--ink-mute);
-      margin-bottom: 1px;
-    }
-    .sub-item .sv {
+    .kv .k { font-size: 11px; color: var(--muted); }
+    .kv .v {
       font-family: var(--mono);
-      font-size: 15px;
-      font-weight: 400;
-      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
-    }
-    .sub-item .sv span {
-      font-size: 10px;
-      color: var(--ink-mute);
-      margin-left: 3px;
+      color: var(--ink);
     }
 
-    /* Diagonal hatched chart */
-    .chart-col {
+    /* Main 2-column row: Chart + Incidents */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.75fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+      align-items: stretch;
+    }
+
+    .card-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .card-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .chart-body {
+      padding: 12px 16px 10px;
       position: relative;
-      height: 194px;
-      width: 100%;
+      height: 270px;
     }
-    .chart-col svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-      overflow: visible;
-    }
+    .chart-body svg { width: 100%; height: 100%; display: block; }
     .chart-empty {
       position: absolute;
-      inset: 0;
+      inset: 12px 16px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      background: var(--subtle);
       display: flex;
       align-items: center;
       justify-content: center;
       text-align: center;
-      font-size: 12px;
-      color: var(--ink-mute);
-      border-bottom: 1px dashed rgba(186, 230, 253, 0.16);
+      color: var(--muted);
+      font-size: 13px;
+      padding: 16px;
     }
-    .chart-tip {
+    .tooltip {
       position: absolute;
       pointer-events: none;
-      padding: 8px 12px;
-      border-radius: 12px;
-      background: rgba(8, 22, 36, 0.90);
-      border: 1px solid rgba(186, 230, 253, 0.22);
-      backdrop-filter: blur(14px);
+      background: var(--ink);
       color: #fff;
+      font-family: var(--mono);
       font-size: 11px;
+      padding: 6px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
       opacity: 0;
       transform: translate(-50%, -115%);
-      transition: opacity 0.12s;
-      z-index: 15;
-      white-space: nowrap;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      transition: opacity 0.1s;
+      z-index: 10;
     }
-    .chart-tip.show { opacity: 1; }
-    .chart-tip .tt-val {
-      font-family: var(--mono);
-      font-size: 15px;
-      font-weight: 600;
-      margin: 2px 0;
-    }
-    .chart-tip .tt-sub {
-      color: var(--ink-mute);
-      font-size: 10px;
-    }
+    .tooltip.show { opacity: 1; }
 
-    /* Frost glass insight card */
-    .glass-card {
-      position: relative;
-      border-radius: 22px;
-      padding: 16px;
-      background: linear-gradient(155deg, rgba(56, 189, 248, 0.28) 0%, rgba(14, 74, 110, 0.28) 44%, rgba(6, 16, 26, 0.78) 100%);
-      border: 1px solid rgba(186, 230, 253, 0.22);
-      backdrop-filter: blur(22px);
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.26);
-      transition: background 0.4s ease, border-color 0.4s ease;
-    }
-    body.state-breach .glass-card {
-      background: linear-gradient(155deg, rgba(255, 77, 99, 0.34) 0%, rgba(105, 18, 34, 0.34) 44%, rgba(18, 6, 12, 0.80) 100%);
-      border-color: rgba(255, 140, 160, 0.34);
-    }
-    .gc-head {
+    .legend {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .gc-id { display: flex; align-items: center; gap: 10px; }
-    .gc-badge-ico {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: rgba(186, 230, 253, 0.16);
-      border: 1px solid rgba(186, 230, 253, 0.32);
-      display: grid;
-      place-items: center;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #fff;
-    }
-    .gc-title { font-size: 14px; font-weight: 600; color: #fff; line-height: 1.15; }
-    .gc-role { font-size: 10.5px; color: rgba(224, 242, 254, 0.72); }
-    .gc-time { font-family: var(--mono); font-size: 10px; color: rgba(224, 242, 254, 0.6); }
-    .gc-body {
-      background: rgba(4, 12, 20, 0.48);
-      border: 1px solid rgba(186, 230, 253, 0.10);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 11.5px;
-      line-height: 1.45;
-      color: rgba(235, 246, 255, 0.90);
-      margin-bottom: 12px;
-      min-height: 54px;
-    }
-    .gc-cta {
-      width: 100%;
-      border: 0;
-      border-radius: 999px;
-      padding: 9px 14px;
-      background: #f0f9ff;
-      color: #061826;
-      font-family: var(--sans);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.14s, opacity 0.14s;
-    }
-    .gc-cta:hover { transform: translateY(-1px); opacity: 0.95; }
-
-    /* BOTTOM 4 COLD-CHAIN METERS */
-    .meters {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 24px;
-      padding: 12px 8px 4px;
-      border-top: 1px solid rgba(186, 230, 253, 0.08);
-    }
-    .meter-title { font-size: 12px; font-weight: 500; color: #fff; margin-bottom: 2px; }
-    .meter-sub { font-size: 10.5px; color: var(--ink-mute); margin-bottom: 9px; }
-    .meter-row { display: flex; align-items: center; gap: 12px; }
-    .meter-track {
-      flex: 1;
-      height: 8px;
-      border-radius: 999px;
-      background: rgba(186, 230, 253, 0.09);
-      overflow: hidden;
-    }
-    .meter-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
-    .f-cyan { background: linear-gradient(90deg, #0284c7, #7dd3fc); box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); }
-    .f-indigo { background: linear-gradient(90deg, #4f46e5, #a5b4fc); box-shadow: 0 0 12px rgba(129, 140, 248, 0.45); }
-    .f-emerald { background: linear-gradient(90deg, #059669, #6ee7b7); box-shadow: 0 0 12px rgba(52, 211, 153, 0.42); }
-    .f-amber { background: linear-gradient(90deg, #d97706, #fde68a); box-shadow: 0 0 12px rgba(251, 191, 36, 0.42); }
-    .f-crit { background: linear-gradient(90deg, #e11d48, #fda4af); box-shadow: 0 0 12px rgba(255, 77, 99, 0.5); }
-    .meter-val {
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 500;
-      color: #fff;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    /* Glass Drawer Modal */
-    .drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(3, 7, 13, 0.72);
-      backdrop-filter: blur(8px);
-      z-index: 40;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .drawer-backdrop.open { display: flex; }
-    .drawer {
-      width: min(880px, 96vw);
-      max-height: 82vh;
-      border-radius: 22px;
-      background: rgba(8, 20, 34, 0.96);
-      border: 1px solid rgba(186, 230, 253, 0.18);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .drawer-head {
-      padding: 16px 22px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
       gap: 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+      flex-wrap: wrap;
     }
-    .drawer-title { font-size: 15px; font-weight: 600; color: #fff; }
-    .drawer-body { padding: 18px 22px; overflow-y: auto; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .sw.band { width: 12px; border-radius: 2px; background: #bbf7d0; border: 1px solid #4ade80; }
+    .sw.buf { background: #fff; border: 2px solid #6b7280; }
 
-    .filter-row { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
-    .chip-btn {
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 5px 11px;
-      border-radius: 999px;
+    /* Incident feed */
+    .incidents-body {
+      padding: 12px 16px;
+      max-height: 270px;
+      overflow-y: auto;
+    }
+    .inc {
+      padding: 10px 12px;
       border: 1px solid var(--border);
-      background: rgba(186, 230, 253, 0.05);
-      color: var(--ink-dim);
-      cursor: pointer;
+      border-left: 3px solid var(--muted);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      background: var(--subtle);
     }
-    .chip-btn.active, .chip-btn:hover {
-      background: rgba(56, 189, 248, 0.2);
-      border-color: rgba(56, 189, 248, 0.55);
-      color: #fff;
-    }
-
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th {
-      text-align: left;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--ink-mute);
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    td {
-      padding: 10px;
-      border-bottom: 1px solid rgba(186, 230, 253, 0.07);
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-    }
-    .tag {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 10px;
-      font-weight: 600;
-    }
-    .tag.ok { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; }
-    .tag.bad { background: rgba(255, 77, 99, 0.22); color: #fda4af; }
-    .tag.buf { background: rgba(251, 191, 36, 0.18); color: #fde68a; }
-    .tag.sim { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
-
-    .inc-item {
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border-soft);
-      background: rgba(186, 230, 253, 0.035);
-      margin-bottom: 10px;
-    }
+    .inc:last-child { margin-bottom: 0; }
+    .inc.CRITICAL { border-left-color: var(--crit); background: var(--crit-bg); border-color: var(--crit-border); }
+    .inc.WARNING { border-left-color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+    .inc.INFO { border-left-color: var(--safe); background: var(--safe-bg); border-color: var(--safe-border); }
     .inc-top {
       display: flex;
       justify-content: space-between;
       font-family: var(--mono);
       font-size: 11px;
-      margin-bottom: 4px;
+      font-weight: 700;
+      margin-bottom: 3px;
     }
-    .bench-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 10px;
-    }
-    .bench-card {
-      padding: 14px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: rgba(186, 230, 253, 0.04);
-      color: #fff;
-      text-align: left;
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .bench-card:hover {
-      border-color: rgba(56, 189, 248, 0.6);
-      background: rgba(56, 189, 248, 0.12);
-    }
-    .bench-card strong { display: block; font-size: 13px; margin-bottom: 3px; }
-    .bench-card span { font-size: 11px; color: var(--ink-mute); font-family: var(--mono); }
+    .inc.CRITICAL .inc-top { color: var(--crit); }
+    .inc.WARNING .inc-top { color: var(--warn); }
+    .inc.INFO .inc-top { color: var(--safe); }
+    .inc-msg { font-size: 12.5px; color: var(--ink-2); }
 
-    .wire-box {
+    /* Table */
+    .tabs {
+      display: inline-flex;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .tab {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      background: transparent;
+      border: 0;
+      border-radius: 4px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    .tab.active { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
+    .table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 14px;
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      z-index: 1;
+    }
+    th.num, td.num { text-align: right; }
+    td {
+      padding: 9px 14px;
+      border-bottom: 1px solid #eef0f3;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: 0; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+    .pill.safe { background: var(--safe-bg); color: var(--safe); }
+    .pill.crit { background: var(--crit-bg); color: var(--crit); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); }
+    .pill.neutral { background: #eef1f5; color: var(--ink-2); }
+
+    /* Collapsible Demo & Wiring panel */
+    details.panel {
+      margin-top: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    details.panel summary {
+      padding: 12px 16px;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      user-select: none;
+      background: var(--subtle);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.panel summary::after {
+      content: "Expand";
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    details.panel[open] summary::after { content: "Hide"; }
+    details.panel[open] summary { border-bottom: 1px solid var(--border); }
+    .panel-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .wire-pre {
+      margin: 0;
+      width: 100%;
       font-family: var(--mono);
       font-size: 12px;
-      background: rgba(3, 10, 18, 0.72);
+      line-height: 1.6;
+      background: #f8fafb;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
-      line-height: 1.7;
-      color: #bae6fd;
-      margin-bottom: 14px;
-      white-space: pre;
+      border-radius: 6px;
+      padding: 12px 14px;
       overflow-x: auto;
     }
 
-    @media (max-width: 1080px) {
-      .orb-stage { grid-template-columns: 1fr; }
-      .rail { flex-direction: row; justify-content: center; margin-top: 0; }
-      .chapter-rail { flex-direction: row; justify-content: space-around; text-align: center; }
-      .lower-hero { grid-template-columns: 1fr; }
-      .meters { grid-template-columns: repeat(2, 1fr); }
+    .empty {
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
     }
-    @media (max-width: 600px) {
-      .meters { grid-template-columns: 1fr; }
-      .nodes-field { height: 220px; }
+
+    footer {
+      margin-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 900px) {
+      .status-banner { grid-template-columns: 1fr; gap: 14px; }
+      .kv-grid { border-left: 0; border-top: 1px solid rgba(0,0,0,0.08); padding-left: 0; padding-top: 12px; }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .wrap { padding: 12px 12px 32px; }
+      .temp-big { font-size: 40px; }
     }
   </style>
 </head>
 <body>
-  <div class="stage-bg"></div>
-  <canvas id="orbCanvas" width="900" height="900"></canvas>
-
-  <div class="app">
-    <!-- Top bar -->
-    <header class="topbar">
+  <div class="wrap">
+    <header>
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2V22M3.3 7L20.7 17M20.7 7L3.3 17" stroke="url(#cryoLogo)" stroke-width="1.8" stroke-linecap="round"/>
-            <circle cx="12" cy="12" r="3" fill="#03070d" stroke="#7dd3fc" stroke-width="1.7"/>
-            <defs>
-              <linearGradient id="cryoLogo" x1="3" y1="2" x2="21" y2="22" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#bae6fd"/>
-                <stop offset="1" stop-color="#0ea5e9"/>
-              </linearGradient>
-            </defs>
+        <div class="logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
           </svg>
         </div>
-        <div class="brand-name">cryopulse</div>
-        <span class="brand-tag">cold-chain</span>
-        <div class="brand-sep"></div>
+        <div>
+          <h1>CryoPulse</h1>
+          <div class="brand-meta">
+            <span class="dot-live" id="liveDot"></span>
+            <span id="metaLine">shop01 · Cold-chain monitor</span>
+          </div>
+        </div>
       </div>
 
-      <nav class="nav-dots">
-        <button class="nav-item active" onclick="closeDrawer()"><span class="ndot" style="background:var(--cyan)"></span>Fridge</button>
-        <button class="nav-item" onclick="openDrawer('history')"><span class="ndot" style="background:var(--indigo)"></span>History</button>
-        <button class="nav-item" onclick="openDrawer('incidents')"><span class="ndot" style="background:var(--amber)"></span>Incidents</button>
-        <button class="nav-item" onclick="openDrawer('bench')"><span class="ndot" style="background:var(--emerald)"></span>Test Bench</button>
-        <button class="nav-item" onclick="openDrawer('rules')"><span class="ndot" style="background:var(--ice)"></span>Rules</button>
-        <button class="nav-item" onclick="openDrawer('wiring')"><span class="ndot" style="background:var(--teal)"></span>ESP32 Wiring</button>
-      </nav>
-
-      <div class="top-actions">
-        <button id="toggleAuto" class="icon-btn active" title="Toggle live 3s polling">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        </button>
-        <button class="icon-btn" title="Incident log" onclick="openDrawer('incidents')">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          <span class="bell-badge" id="bellBadge">0</span>
-        </button>
-        <button class="cta-pill" id="mainCta" onclick="sendDemo(11.4, false, 5)">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
-          Test Breach
-        </button>
-        <select id="devicePicker" title="Active device" style="display:none;background:rgba(12,26,42,0.85);color:#fff;border:1px solid var(--border);border-radius:999px;padding:6px 10px;font-family:var(--mono);font-size:11px;cursor:pointer;"></select>
-        <div class="avatar-ring" title="Active device" id="deviceBadge">S1</div>
+      <div class="header-actions">
+        <select id="devicePicker" title="Select fridge device" style="display:none;"></select>
+        <select id="presetPicker" title="Storage type &amp; default range">
+          <option value="Vaccines">Vaccines (2–8°C)</option>
+          <option value="Milk Booth">Milk Booth (0–4°C)</option>
+          <option value="Pharmacy">Pharmacy (2–8°C)</option>
+        </select>
+        <button id="toggleAuto" class="btn active">Live (3s)</button>
+        <button id="btnExport" class="btn primary" disabled title="No readings to export yet">Export CSV</button>
+        <button id="btnReset" class="btn danger-ghost">Clear</button>
       </div>
     </header>
 
-    <!-- Middle cryo orb stage -->
-    <section class="orb-stage">
-      <aside class="rail" aria-label="Quick fridge test controls">
-        <button class="rail-btn" data-tip="4.6°C Safe" onclick="sendDemo(4.6)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6L9 17l-5-5"/></svg>
-        </button>
-        <button class="rail-btn" data-tip="11.4°C Warm (+5m)" onclick="sendDemo(11.4, false, 5)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
-        </button>
-        <button class="rail-btn" data-tip="0.4°C Freeze (+5m)" onclick="sendDemo(0.4, false, 5)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M19.07 4.93L4.93 19.07"/></svg>
-        </button>
-        <button class="rail-btn" data-tip="Probe Fault (-127°C)" onclick="sendDemo(-127.0, false, 0, false)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        </button>
-        <button class="rail-btn" data-tip="Wi-Fi Backfill" onclick="sendDemo(13.8, true, 0)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        </button>
-        <button class="rail-btn" data-tip="Power Cut / Silent" onclick="checkOffline()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/></svg>
-        </button>
-        <button class="rail-btn" data-tip="Clear All Data" onclick="resetDemo()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-        </button>
-      </aside>
-
-      <div class="nodes-field">
-        <button class="orb-node" style="left: 9%; top: 10%; animation-delay: 0s;" data-node="aws" onclick="selectNode('aws')">
-          <span class="node-ico">IoT</span>
-          <span>AWS IoT Core</span>
-          <span class="node-pill p-cyan">MQTT</span>
-        </button>
-
-        <button class="orb-node" style="left: 2%; top: 46%; animation-delay: 1.2s;" data-node="esp" onclick="selectNode('esp')">
-          <span class="node-ico">E32</span>
-          <span>ESP32 Buffer</span>
-          <span class="node-pill p-teal" id="espNodeBadge">60 max</span>
-        </button>
-
-        <button class="orb-node" style="left: 48%; top: 11%; animation-delay: 2.1s;" data-node="lambda" onclick="selectNode('lambda')">
-          <span class="node-ico">λ</span>
-          <span>Lambda Check</span>
-          <span class="node-pill p-indigo" id="lambdaNodeBadge">10m rule</span>
-        </button>
-
-        <button class="orb-node selected" style="left: 31%; top: 61%; animation-delay: 0.7s;" data-node="probe" onclick="selectNode('probe')">
-          <span class="node-ico">°C</span>
-          <span>DS18B20 Probe</span>
-          <span class="node-pill p-emerald" id="probeNodeBadge">Standby</span>
-        </button>
-
-        <button class="orb-node" style="left: 65%; top: 45%; animation-delay: 1.7s;" data-node="dynamo" onclick="selectNode('dynamo')">
-          <span class="node-ico">DB</span>
-          <span>DynamoDB</span>
-          <span class="node-pill p-indigo" id="dbNodeBadge">0 rows</span>
-        </button>
-
-        <button class="orb-node" style="left: 70%; top: 75%; animation-delay: 2.8s;" data-node="sns" onclick="selectNode('sns')">
-          <span class="node-ico">!</span>
-          <span>SNS Alerts</span>
-          <span class="node-pill p-amber" id="snsNodeBadge">0 sent</span>
-        </button>
+    <!-- Instant 0.5s status answer -->
+    <section class="card status-banner IDLE" id="statusBanner">
+      <div>
+        <span class="status-badge IDLE" id="statusBadge">NO DATA</span>
+        <div class="temp-big"><span id="kpiTemp" style="font-size:inherit;color:inherit;margin:0">--.-</span><span>°C</span></div>
+        <div class="status-msg" id="statusMsg">Waiting for first reading from ESP32 probe or simulator.</div>
+        <div id="hwFlags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
       </div>
 
-      <aside class="chapter-rail">
-        <div class="chapter" onclick="closeDrawer()">
-          <div class="chapter-top">Fridge Temp <span class="chapter-num">01</span><span class="chapter-dot"></span></div>
-          <div class="chapter-val" id="chapTemp">--.-<span>°C</span></div>
+      <div>
+        <div class="gauge-label">
+          <span id="gaugeTitle">Safe range: 2.0 – 8.0°C</span>
+          <span id="gaugeCurrent">—</span>
         </div>
-        <div class="chapter dim" onclick="openDrawer('rules')">
-          <div class="chapter-top">Safe Band <span class="chapter-num">02</span></div>
-          <div class="chapter-val" id="chapBand">2–8<span>°C</span></div>
+        <div class="gauge-track">
+          <div class="gauge-safe" id="gaugeSafe"></div>
+          <div class="gauge-marker" id="gaugeMarker"></div>
         </div>
-        <div class="chapter dim2" onclick="openDrawer('incidents')">
-          <div class="chapter-top">Offline Limit <span class="chapter-num">03</span></div>
-          <div class="chapter-val" id="chapOff">5.0<span>min</span></div>
+        <div class="gauge-scale">
+          <span id="gMinLabel">-2°C</span>
+          <span id="gMidLabel">6.5°C</span>
+          <span id="gMaxLabel">15°C</span>
         </div>
-      </aside>
-    </section>
 
-    <!-- Lower hero row -->
-    <section class="lower-hero">
-      <div class="readout-col">
-        <div class="readout-meta">
-          <span class="meta-lbl"><span id="productLabel">Vaccines</span> · <span id="devName">shop01</span></span>
-          <span class="delta-pill safe" id="deltaPill">STANDBY</span>
-        </div>
-        <div class="big-num-row">
-          <span class="big-num" id="bigTemp">--.-</span>
-          <span class="big-unit">°C</span>
-        </div>
-        <div class="readout-note" id="readoutNote">Waiting for DS18B20 probe or simulator reading.</div>
-
-        <div class="sub-grid">
-          <div class="sub-item">
-            <div class="sk">Lower Limit</div>
-            <div class="sv" id="subMin">2.0<span>°C</span></div>
+        <div class="confirm-bar" id="confirmBar">
+          <div class="confirm-top">
+            <span id="confirmLabel">Confirming breach (ignoring door-open spikes)</span>
+            <span id="confirmTime">0 / 10 min</span>
           </div>
-          <div class="sub-item">
-            <div class="sk">Upper Limit</div>
-            <div class="sv" id="subMax">8.0<span>°C</span></div>
-          </div>
-          <div class="sub-item">
-            <div class="sk">Breach Delay</div>
-            <div class="sv" id="subBreach">10<span>min</span></div>
-          </div>
-          <div class="sub-item">
-            <div class="sk">Escalation</div>
-            <div class="sv" id="subEsc">30<span>min</span></div>
-          </div>
+          <div class="confirm-track"><div class="confirm-fill" id="confirmFill" style="width:0%"></div></div>
         </div>
       </div>
 
-      <div class="chart-col" id="chartStage">
-        <div class="chart-empty" id="chartEmpty">No temperature trace yet — click <strong style="color:#fff;margin:0 4px;">Test Breach</strong> or the left test rail.</div>
-        <div class="chart-tip" id="chartTip"></div>
-      </div>
-
-      <div class="glass-card" id="glassCard">
-        <div class="gc-head">
-          <div class="gc-id">
-            <div class="gc-badge-ico" id="gcIco">°C</div>
-            <div>
-              <div class="gc-title" id="gcTitle">DS18B20 Probe</div>
-              <div class="gc-role" id="gcRole">The guard's finger</div>
-            </div>
-          </div>
-          <div class="gc-time" id="gcTime">IDLE</div>
+      <div class="kv-grid">
+        <div class="kv">
+          <div class="k">Last Seen (Local)</div>
+          <div class="v" id="kvLastSeen">—</div>
         </div>
-        <div class="gc-body" id="gcBody">
-          Watching shop01 fridge (2–8°C). Tap any floating node on the cryo orb to inspect that part of the CryoPulse pipeline.
+        <div class="kv">
+          <div class="k">Breach / Offline</div>
+          <div class="v" id="kvDelays">10m / 5m</div>
         </div>
-        <button class="gc-cta" id="gcCta" onclick="openDrawer('history')">Explore Logs &gt;</button>
+        <div class="kv">
+          <div class="k">In Safe Range</div>
+          <div class="v" id="kvCompliance">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Alerts Sent</div>
+          <div class="v" id="kvAlerts">0</div>
+        </div>
       </div>
     </section>
 
-    <!-- Bottom 4 cold-chain meters -->
-    <footer class="meters">
-      <div>
-        <div class="meter-title">Safe-Band Compliance</div>
-        <div class="meter-sub" id="m1Sub">0/0 readings in 2–8°C range</div>
-        <div class="meter-row">
-          <div class="meter-track"><div class="meter-fill f-cyan" id="m1Bar" style="width: 10%"></div></div>
-          <div class="meter-val" id="m1Val">—</div>
+    <!-- Chart + Incident feed visible immediately -->
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Temperature History</div>
+            <div class="card-sub">Last 40 valid readings · Safe band shaded green</div>
+          </div>
+          <div class="legend">
+            <span><i class="sw band"></i>Safe band</span>
+            <span><i class="sw" style="background:var(--safe)"></i>In range</span>
+            <span><i class="sw" style="background:var(--crit)"></i>Out of range</span>
+            <span><i class="sw buf"></i>Buffered</span>
+          </div>
+        </div>
+        <div class="chart-body" id="chartStage">
+          <div class="chart-empty" id="chartEmpty">No temperature readings yet. Open <strong>Test Bench</strong> below or connect your ESP32.</div>
+          <div class="tooltip" id="chartTip"></div>
         </div>
       </div>
 
-      <div>
-        <div class="meter-title">Offline Buffer Replay</div>
-        <div class="meter-sub" id="m2Sub">History only · no false alerts</div>
-        <div class="meter-row">
-          <div class="meter-track"><div class="meter-fill f-indigo" id="m2Bar" style="width: 6%"></div></div>
-          <div class="meter-val" id="m2Val">0 rows</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Alert History</div>
+            <div class="card-sub">1 alert per incident (no spam)</div>
+          </div>
+          <span class="pill neutral" id="alertCountBadge">0 events</span>
+        </div>
+        <div class="incidents-body" id="alertsList">
+          <div class="empty">No alerts raised yet.</div>
         </div>
       </div>
+    </section>
 
-      <div>
-        <div class="meter-title">Probe Integrity</div>
-        <div class="meter-sub" id="m3Sub">GPIO 4 · Valid vs -127°C fault</div>
-        <div class="meter-row">
-          <div class="meter-track"><div class="meter-fill f-emerald" id="m3Bar" style="width: 100%"></div></div>
-          <div class="meter-val" id="m3Val">100%</div>
+    <!-- Full audit log table visible immediately -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Reading Log</div>
+          <div class="card-sub" id="logSummary">0 readings recorded</div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-filter="all">All</button>
+          <button class="tab" data-filter="live">Live</button>
+          <button class="tab" data-filter="buffered">Buffered</button>
+          <button class="tab" data-filter="fault">Faults</button>
         </div>
       </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time (Local)</th>
+              <th>Device</th>
+              <th class="num">Temp</th>
+              <th>Check</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody id="readingsBody">
+            <tr><td colspan="5" class="empty">No readings yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-      <div>
-        <div class="meter-title">Incidents &amp; Alerts</div>
-        <div class="meter-sub" id="m4Sub">Console mock · Telegram optional</div>
-        <div class="meter-row">
-          <div class="meter-track"><div class="meter-fill f-amber" id="m4Bar" style="width: 8%"></div></div>
-          <div class="meter-val" id="m4Val">0 sent</div>
-        </div>
+    <!-- Clean collapsible demo bench (collapsed by default for real shop view) -->
+    <details class="panel">
+      <summary>Test Bench — Simulate Readings (for Demo &amp; Testing)</summary>
+      <div class="panel-body">
+        <button class="btn" onclick="sendDemo(4.6)">Normal (4.6°C)</button>
+        <button class="btn" onclick="sendDemo(11.4, false, 5)">Warm 11.4°C (+5m)</button>
+        <button class="btn" onclick="sendDemo(0.4, false, 5)">Too Cold 0.4°C (+5m)</button>
+        <button class="btn" onclick="sendDemo(-127.0, false, 0, false)">Probe Fault (-127°C)</button>
+        <button class="btn" onclick="sendDemo(13.8, true, 0)">Buffered Backfill (0 alerts)</button>
+        <button class="btn" onclick="checkOffline()">Offline Sweep (+10m)</button>
+        <span class="card-sub" id="simClockInfo" style="margin-left:auto;">Sim clock ready</span>
       </div>
+    </details>
+
+    <!-- Clean collapsible hardware wiring reference -->
+    <details class="panel">
+      <summary>ESP32 + DS18B20 Hardware Wiring Reference</summary>
+      <div class="panel-body">
+        <pre class="wire-pre">DS18B20 Red    (VCC)  ──► ESP32 3V3      (do NOT use 5V)
+DS18B20 Black  (GND)  ──► ESP32 GND
+DS18B20 Yellow (DATA) ──► ESP32 GPIO 4
+4.7 kΩ resistor       ──► between GPIO 4 and 3V3  (required)
+Optional door switch  ──► GPIO 18 and GND
+
+Sketches:
+  1) firmware/probe-test/probe-test.ino                  (Serial Monitor 115200 test)
+  2) firmware/cryopulse-local-wifi/cryopulse-local-wifi.ino  (Wi-Fi → this dashboard)
+  3) firmware/cryopulse-esp32/cryopulse-esp32.ino        (TLS MQTT 8883 → AWS IoT Core)</pre>
+      </div>
+    </details>
+
+    <footer>
+      <span id="notifierInfo">Alerts: console log (add Telegram token in .env for free phone alerts)</span>
+      <span id="updatedAt">Updated —</span>
     </footer>
   </div>
 
-  <!-- Drawer Modal -->
-  <div class="drawer-backdrop" id="drawerBg" onclick="if(event.target===this) closeDrawer()">
-    <div class="drawer">
-      <div class="drawer-head">
-        <div class="drawer-title" id="drawerTitle">Details</div>
-        <button class="icon-btn" onclick="closeDrawer()" title="Close">✕</button>
-      </div>
-      <div class="drawer-body" id="drawerBody"></div>
-    </div>
-  </div>
-
   <script>
-    /* ========= Animated Cryo Particle Orb ========= */
-    (function initCryoOrb() {
-      const canvas = document.getElementById('orbCanvas');
-      const ctx = canvas.getContext('2d');
-      const W = canvas.width, H = canvas.height;
-      const cx = W / 2, cy = H / 2, R = 330;
-
-      const count = 2500;
-      const pts = [];
-      for (let i = 0; i < count; i++) {
-        const u = Math.random();
-        const v = Math.random();
-        const theta = u * 2 * Math.PI;
-        const phi = Math.acos(2 * v - 1);
-        const rad = R * (0.94 + Math.random() * 0.085);
-        pts.push({
-          theta,
-          phi,
-          rad,
-          size: Math.random() < 0.08 ? 2.1 : Math.random() * 1.35 + 0.35,
-          alpha: 0.25 + Math.random() * 0.72,
-        });
-      }
-
-      let angle = 0;
-      function frame() {
-        angle += 0.0016;
-        ctx.clearRect(0, 0, W, H);
-
-        const isBreach = document.body.classList.contains('state-breach');
-        const isWarn = document.body.classList.contains('state-warn');
-
-        const coreGrad = ctx.createRadialGradient(cx - 35, cy - 110, 40, cx, cy, R * 1.09);
-        if (isBreach) {
-          coreGrad.addColorStop(0, 'rgba(255, 77, 99, 0.24)');
-          coreGrad.addColorStop(0.58, 'rgba(72, 12, 22, 0.50)');
-          coreGrad.addColorStop(0.92, 'rgba(255, 62, 86, 0.42)');
-          coreGrad.addColorStop(1, 'rgba(255, 62, 86, 0)');
-        } else if (isWarn) {
-          coreGrad.addColorStop(0, 'rgba(251, 191, 36, 0.20)');
-          coreGrad.addColorStop(0.58, 'rgba(64, 34, 8, 0.50)');
-          coreGrad.addColorStop(0.92, 'rgba(245, 158, 11, 0.38)');
-          coreGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
-        } else {
-          coreGrad.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
-          coreGrad.addColorStop(0.58, 'rgba(6, 26, 44, 0.62)');
-          coreGrad.addColorStop(0.92, 'rgba(34, 211, 238, 0.38)');
-          coreGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
-        }
-        ctx.beginPath();
-        ctx.arc(cx, cy, R * 1.06, 0, Math.PI * 2);
-        ctx.fillStyle = coreGrad;
-        ctx.fill();
-
-        const inner = ctx.createRadialGradient(cx, cy + 50, 20, cx, cy, R * 0.99);
-        inner.addColorStop(0, 'rgba(3, 8, 16, 0.96)');
-        inner.addColorStop(0.75, 'rgba(6, 22, 36, 0.72)');
-        inner.addColorStop(1, isBreach ? 'rgba(220, 42, 70, 0.16)' : isWarn ? 'rgba(217, 119, 6, 0.14)' : 'rgba(14, 165, 233, 0.16)');
-        ctx.beginPath();
-        ctx.arc(cx, cy, R * 0.99, 0, Math.PI * 2);
-        ctx.fillStyle = inner;
-        ctx.fill();
-
-        for (let i = 0; i < count; i++) {
-          const p = pts[i];
-          const th = p.theta + angle;
-          const x3 = p.rad * Math.sin(p.phi) * Math.cos(th);
-          const y3 = p.rad * Math.cos(p.phi);
-          const z3 = p.rad * Math.sin(p.phi) * Math.sin(th);
-
-          if (z3 < -R * 0.25) continue;
-          const depth = (z3 + R) / (2 * R);
-          const rim = Math.min(1, Math.hypot(x3, y3) / R);
-          const bright = p.alpha * (0.24 + 0.76 * Math.pow(rim, 2.2)) * (0.35 + 0.65 * depth);
-          if (bright < 0.08) continue;
-
-          if (isBreach) {
-            ctx.fillStyle = rim > 0.89 ? `rgba(255, 205, 214, ${bright})` : `rgba(255, 72, 98, ${bright})`;
-          } else if (isWarn) {
-            ctx.fillStyle = rim > 0.89 ? `rgba(254, 243, 199, ${bright})` : `rgba(245, 158, 11, ${bright})`;
-          } else {
-            ctx.fillStyle = rim > 0.90
-              ? `rgba(224, 247, 255, ${bright})`
-              : `rgba(${Math.round(18 + 60 * rim)}, ${Math.round(150 + 85 * rim)}, ${Math.round(215 + 40 * depth)}, ${bright})`;
-          }
-          ctx.fillRect(cx + x3, cy + y3, p.size, p.size);
-        }
-
-        const rimGrad = ctx.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.03);
-        rimGrad.addColorStop(0, 'rgba(125, 211, 252, 0)');
-        rimGrad.addColorStop(0.5, isBreach ? 'rgba(255, 92, 112, 0.48)' : isWarn ? 'rgba(251, 191, 36, 0.44)' : 'rgba(125, 211, 252, 0.46)');
-        rimGrad.addColorStop(1, 'rgba(125, 211, 252, 0)');
-        ctx.beginPath();
-        ctx.arc(cx, cy, R * 1.02, Math.PI * 1.08, Math.PI * 1.92);
-        ctx.strokeStyle = rimGrad;
-        ctx.lineWidth = 10;
-        ctx.stroke();
-
-        requestAnimationFrame(frame);
-      }
-      frame();
-    })();
-
-    /* ========= CryoPulse State & UI ========= */
     let autoRefresh = true;
-    let activeNode = 'probe';
     let activeDeviceId = null;
     let activeFilter = 'all';
     let productPreset = 'Vaccines';
-    let openDrawerName = null;
     let lastSummary = null;
     let simClockMs = Date.now();
     let cfg = { minTempC: 2, maxTempC: 8, breachDelayMin: 10, stillUnsafeMin: 30, offlineAfterMin: 5 };
 
+    const PRESETS = {
+      Vaccines: { minTempC: 2.0, maxTempC: 8.0 },
+      'Milk Booth': { minTempC: 0.0, maxTempC: 4.0 },
+      Pharmacy: { minTempC: 2.0, maxTempC: 8.0 },
+    };
+
     const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const shortUtc = (iso) => (iso && iso.length >= 19 ? iso.slice(11, 19) : iso || '—');
+    const localTime = (iso) => {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? iso : d.toLocaleTimeString([], { hour12: false });
+    };
+    const localDate = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString();
+    };
 
-    function setPreset(name) {
-      productPreset = name;
-      document.getElementById('productLabel').textContent = name;
-      if (openDrawerName === 'rules') renderDrawerContent('rules');
-    }
-
-    function updateGlassCard(data) {
-      const dev = data.devices[0];
-      const latestAlert = data.alerts[data.alerts.length - 1];
-      const bufCount = data.readings.filter((r) => r.buffered).length;
-
-      const ico = document.getElementById('gcIco');
-      const title = document.getElementById('gcTitle');
-      const role = document.getElementById('gcRole');
-      const time = document.getElementById('gcTime');
-      const body = document.getElementById('gcBody');
-      const cta = document.getElementById('gcCta');
-
-      if (activeNode === 'probe') {
-        ico.textContent = '°C';
-        title.textContent = 'DS18B20 Probe';
-        role.textContent = "The guard's finger · GPIO 4";
-        time.textContent = dev ? shortUtc(dev.lastSeen) : 'IDLE';
-        body.textContent = latestAlert
-          ? latestAlert.message.replace(/^\[CryoPulse\]\s*/, '')
-          : dev
-            ? `Measuring ${dev.lastTempC ?? '—'}°C for ${productPreset.toLowerCase()}. Needs 4.7 kΩ pull-up between GPIO 4 and 3V3.`
-            : `Watching shop01 fridge (${cfg.minTempC}–${cfg.maxTempC}°C). Tap Test Breach to verify sustained-rise alerting.`;
-        cta.textContent = latestAlert ? 'View Incidents >' : 'Open Wiring Guide >';
-        cta.onclick = () => openDrawer(latestAlert ? 'incidents' : 'wiring');
-      } else if (activeNode === 'esp') {
-        ico.textContent = 'E32';
-        title.textContent = 'ESP32 + Buffer';
-        role.textContent = "The guard's brain";
-        time.textContent = `${bufCount} buf`;
-        body.textContent = 'Reads probe every minute and keeps a 60-reading RAM ring buffer during Wi-Fi cuts, replaying with buffered:true on reconnect.';
-        cta.textContent = 'ESP32 Wiring >';
-        cta.onclick = () => openDrawer('wiring');
-      } else if (activeNode === 'aws') {
-        ico.textContent = 'IoT';
-        title.textContent = 'AWS IoT Core';
-        role.textContent = 'The post office · ap-south-1';
-        time.textContent = '8883';
-        body.textContent = 'Per-device X.509 certificate restricted to topic cryopulse/shop01/temp over TLS MQTT. Templates ready in aws/step6-iot-core.md.';
-        cta.textContent = 'Active Rules >';
-        cta.onclick = () => openDrawer('rules');
-      } else if (activeNode === 'lambda') {
-        ico.textContent = 'λ';
-        title.textContent = 'Lambda Checker';
-        role.textContent = 'The checker · Node.js 20';
-        time.textContent = `${cfg.breachDelayMin}m`;
-        body.textContent = `Requires ${cfg.breachDelayMin} min out of range before raising an incident, escalates at +${cfg.stillUnsafeMin} min, and sends one alert per incident.`;
-        cta.textContent = 'Test Bench >';
-        cta.onclick = () => openDrawer('bench');
-      } else if (activeNode === 'dynamo') {
-        ico.textContent = 'DB';
-        title.textContent = 'DynamoDB History';
-        role.textContent = 'The diary · 43.2k / mo';
-        time.textContent = `${data.readings.length} rows`;
-        body.textContent = `Partition key: deviceId, Sort key: time. Stores live and late buffered readings (${bufCount} buffered so far).`;
-        cta.textContent = 'Explore Logs >';
-        cta.onclick = () => openDrawer('history');
-      } else if (activeNode === 'sns') {
-        ico.textContent = '!';
-        title.textContent = 'SNS / Telegram';
-        role.textContent = 'The loudspeaker';
-        time.textContent = `${data.alerts.length} sent`;
-        body.textContent = data.notifiers.telegram
-          ? 'Free Telegram bot alerts are connected and delivering straight to your phone.'
-          : `${data.alerts.length} alert(s) logged locally. Add TELEGRAM_BOT_TOKEN in .env for free phone alerts or configure SNS email.`;
-        cta.textContent = 'View Incidents >';
-        cta.onclick = () => openDrawer('incidents');
+    function getSelectedDevice(data) {
+      if (!data.devices || data.devices.length === 0) return null;
+      if (activeDeviceId) {
+        const hit = data.devices.find((d) => d.deviceId === activeDeviceId);
+        if (hit) return hit;
       }
+      activeDeviceId = data.devices[0].deviceId;
+      return data.devices[0];
     }
 
-    function selectNode(name) {
-      activeNode = name;
-      document.querySelectorAll('.orb-node').forEach((n) => n.classList.toggle('selected', n.dataset.node === name));
-      if (lastSummary) updateGlassCard(lastSummary);
+    function updateGauge(tempC, minC, maxC) {
+      let gMin = Math.min(-2, Math.floor(minC - 2));
+      let gMax = Math.max(15, Math.ceil(maxC + 4));
+      if (typeof tempC === 'number' && !Number.isNaN(tempC)) {
+        gMin = Math.min(gMin, Math.floor(tempC - 2));
+        gMax = Math.max(gMax, Math.ceil(tempC + 2));
+      }
+      const gMid = ((gMin + gMax) / 2).toFixed(0);
+      document.getElementById('gMinLabel').textContent = `${gMin}°C`;
+      document.getElementById('gMidLabel').textContent = `${gMid}°C`;
+      document.getElementById('gMaxLabel').textContent = `${gMax}°C`;
+
+      const pct = (t) => Math.max(0, Math.min(100, ((t - gMin) / (gMax - gMin)) * 100));
+      const safe = document.getElementById('gaugeSafe');
+      safe.style.left = `${pct(minC)}%`;
+      safe.style.width = `${Math.max(2, pct(maxC) - pct(minC))}%`;
+      document.getElementById('gaugeTitle').textContent = `Safe range: ${minC.toFixed(1)} – ${maxC.toFixed(1)}°C`;
+
+      const marker = document.getElementById('gaugeMarker');
+      if (typeof tempC === 'number' && !Number.isNaN(tempC)) {
+        const out = tempC < minC || tempC > maxC;
+        marker.style.display = 'block';
+        marker.style.left = `${pct(tempC)}%`;
+        marker.className = out ? 'gauge-marker out' : 'gauge-marker';
+        document.getElementById('gaugeCurrent').textContent =
+          tempC > maxC ? `+${(tempC - maxC).toFixed(1)}°C above max` :
+          tempC < minC ? `${(tempC - minC).toFixed(1)}°C below min` : 'In safe band';
+      } else {
+        marker.style.display = 'none';
+        document.getElementById('gaugeCurrent').textContent = '—';
+      }
     }
 
     function renderChart(items, minC, maxC) {
       const stage = document.getElementById('chartStage');
       const tip = document.getElementById('chartTip');
-      const emptyEl = document.getElementById('chartEmpty');
+      const empty = document.getElementById('chartEmpty');
       const old = stage.querySelector('svg');
       if (old) old.remove();
 
-      const valid = items.filter((r) => r.sensorOk && typeof r.tempC === 'number').slice(-26);
+      const valid = items.filter((r) => r.sensorOk && typeof r.tempC === 'number').slice(-40);
       if (valid.length === 0) {
-        emptyEl.style.display = 'flex';
+        empty.style.display = 'flex';
         return;
       }
-      emptyEl.style.display = 'none';
+      empty.style.display = 'none';
 
-      const w = 540, h = 194, padL = 12, padR = 14, padT = 18, padB = 34;
-      const plotW = w - padL - padR;
-      const plotH = h - padT - padB;
+      const w = 700, h = 240, padL = 42, padR = 14, padT = 14, padB = 28;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
       const temps = valid.map((r) => r.tempC);
       const yMin = Math.floor(Math.min(minC - 2, ...temps));
       const yMax = Math.ceil(Math.max(maxC + 2, ...temps));
@@ -1300,66 +782,62 @@
       const xOf = (i) => (valid.length === 1 ? padL + plotW / 2 : padL + (i / (valid.length - 1)) * plotW);
       const yOf = (t) => padT + ((yMax - t) / yRange) * plotH;
 
+      const safeTop = yOf(maxC), safeBot = yOf(minC);
       const linePath = valid.map((r, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(r.tempC).toFixed(1)}`).join(' ');
-      const areaPath = valid.length > 1
-        ? `${linePath} L ${xOf(valid.length - 1).toFixed(1)} ${(padT + plotH).toFixed(1)} L ${xOf(0).toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
-        : '';
 
-      const isBreach = document.body.classList.contains('state-breach');
-      const isWarn = document.body.classList.contains('state-warn');
-      const stroke = isBreach ? '#ff4d63' : isWarn ? '#fbbf24' : '#38bdf8';
-      const hatchColor = isBreach ? 'rgba(255,77,99,0.34)' : isWarn ? 'rgba(251,191,36,0.28)' : 'rgba(56,189,248,0.26)';
+      let grid = '';
+      for (let i = 0; i <= 4; i++) {
+        const val = yMin + (i / 4) * yRange;
+        const y = yOf(val);
+        grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="#e5e7eb" stroke-width="1"/>`;
+        grid += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="#6b7280" font-size="11" font-family="ui-monospace, monospace" text-anchor="end">${val.toFixed(0)}°</text>`;
+      }
 
       const ns = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(ns, 'svg');
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-
-      const safeTop = yOf(maxC), safeBot = yOf(minC);
+      const midIdx = Math.floor((valid.length - 1) / 2);
+      const midTick = valid.length >= 3
+        ? `<text x="${xOf(midIdx).toFixed(1)}" y="${h - 6}" fill="#6b7280" font-size="10.5" font-family="ui-monospace, monospace" text-anchor="middle">${localTime(valid[midIdx].time)}</text>`
+        : '';
 
       svg.innerHTML = `
-        <defs>
-          <pattern id="cryoHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
-            <line x1="0" y1="0" x2="0" y2="8" stroke="${hatchColor}" stroke-width="2.2"/>
-          </pattern>
-        </defs>
-        <rect x="${padL}" y="${safeTop.toFixed(1)}" width="${plotW}" height="${Math.max(2, safeBot - safeTop).toFixed(1)}" fill="rgba(52,211,153,0.06)"/>
-        <line x1="${padL}" y1="${safeTop.toFixed(1)}" x2="${w - padR}" y2="${safeTop.toFixed(1)}" stroke="rgba(110,231,183,0.28)" stroke-dasharray="3 4"/>
-        <line x1="${padL}" y1="${safeBot.toFixed(1)}" x2="${w - padR}" y2="${safeBot.toFixed(1)}" stroke="rgba(110,231,183,0.28)" stroke-dasharray="3 4"/>
-        <text x="${w - padR}" y="${(safeTop - 5).toFixed(1)}" fill="rgba(110,231,183,0.7)" font-size="9.5" font-family="ui-monospace, monospace" text-anchor="end">${maxC}°C max</text>
-        <text x="${w - padR}" y="${(safeBot + 11).toFixed(1)}" fill="rgba(110,231,183,0.65)" font-size="9.5" font-family="ui-monospace, monospace" text-anchor="end">${minC}°C min</text>
-        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="rgba(186,230,253,0.10)"/>
-        ${areaPath ? `<path d="${areaPath}" fill="url(#cryoHatch)"/>` : ''}
-        <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round" style="filter: drop-shadow(0 0 6px ${stroke});"/>
-        <text x="${padL}" y="${h - 10}" fill="rgba(186,230,253,0.45)" font-size="10" font-family="ui-monospace, monospace">${shortUtc(valid[0].time)} UTC</text>
-        <text x="${w - padR}" y="${h - 10}" fill="rgba(186,230,253,0.45)" font-size="10" font-family="ui-monospace, monospace" text-anchor="end">${shortUtc(valid[valid.length - 1].time)} UTC</text>
+        ${grid}
+        <rect x="${padL}" y="${safeTop.toFixed(1)}" width="${plotW}" height="${Math.max(2, safeBot - safeTop).toFixed(1)}" fill="#dcfce7" opacity="0.65"/>
+        <line x1="${padL}" y1="${safeTop.toFixed(1)}" x2="${w - padR}" y2="${safeTop.toFixed(1)}" stroke="#16a34a" stroke-dasharray="4 4" stroke-width="1"/>
+        <line x1="${padL}" y1="${safeBot.toFixed(1)}" x2="${w - padR}" y2="${safeBot.toFixed(1)}" stroke="#16a34a" stroke-dasharray="4 4" stroke-width="1"/>
+        <path d="${linePath}" fill="none" stroke="#111827" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        <text x="${padL}" y="${h - 6}" fill="#6b7280" font-size="10.5" font-family="ui-monospace, monospace">${localTime(valid[0].time)}</text>
+        ${midTick}
+        <text x="${w - padR}" y="${h - 6}" fill="#6b7280" font-size="10.5" font-family="ui-monospace, monospace" text-anchor="end">${localTime(valid[valid.length - 1].time)}</text>
       `;
 
       valid.forEach((r, i) => {
         const cx = xOf(i), cy = yOf(r.tempC);
-        const out = r.tempC > maxC || r.tempC < minC;
-        const dot = document.createElementNS(ns, 'circle');
-        dot.setAttribute('cx', cx.toFixed(1));
-        dot.setAttribute('cy', cy.toFixed(1));
-        dot.setAttribute('r', '3.3');
+        const out = r.tempC < minC || r.tempC > maxC;
+        const c = document.createElementNS(ns, 'circle');
+        c.setAttribute('cx', cx.toFixed(1));
+        c.setAttribute('cy', cy.toFixed(1));
+        c.setAttribute('r', '4');
         if (r.buffered) {
-          dot.setAttribute('fill', '#03070d');
-          dot.setAttribute('stroke', '#bae6fd');
-          dot.setAttribute('stroke-width', '1.8');
+          c.setAttribute('fill', '#ffffff');
+          c.setAttribute('stroke', '#6b7280');
+          c.setAttribute('stroke-width', '2');
         } else {
-          dot.setAttribute('fill', out ? '#ff4d63' : '#7dd3fc');
-          dot.style.filter = out ? 'drop-shadow(0 0 6px #ff4d63)' : 'drop-shadow(0 0 5px #38bdf8)';
+          c.setAttribute('fill', out ? '#b91c1c' : '#157347');
+          c.setAttribute('stroke', '#ffffff');
+          c.setAttribute('stroke-width', '1.4');
         }
-        svg.appendChild(dot);
+        svg.appendChild(c);
 
         const hit = document.createElementNS(ns, 'circle');
         hit.setAttribute('cx', cx.toFixed(1));
         hit.setAttribute('cy', cy.toFixed(1));
-        hit.setAttribute('r', '12');
+        hit.setAttribute('r', '10');
         hit.setAttribute('fill', 'transparent');
-        hit.style.cursor = 'pointer';
+        hit.style.cursor = 'crosshair';
         hit.addEventListener('mouseenter', () => {
-          const variance = r.tempC > maxC ? `+${(r.tempC - maxC).toFixed(1)}°C over max` : r.tempC < minC ? `${(r.tempC - minC).toFixed(1)}°C under min` : 'Safe band';
-          tip.innerHTML = `<div class="tt-sub">${shortUtc(r.time)} UTC ${r.buffered ? '· BUFFERED' : r.simulated ? '· SIM' : '· HW'}</div><div class="tt-val">${r.tempC.toFixed(1)}°C</div><div class="tt-sub">${variance}</div>`;
+          tip.innerHTML = `${r.tempC.toFixed(1)}°C${r.buffered ? ' (buffered)' : ''} · ${localTime(r.time)} (${esc(r.time)} UTC)`;
           tip.style.left = `${(cx / w) * 100}%`;
           tip.style.top = `${(cy / h) * 100}%`;
           tip.classList.add('show');
@@ -1371,14 +849,69 @@
       stage.insertBefore(svg, tip);
     }
 
-    function getSelectedDevice(data) {
-      if (!data.devices || data.devices.length === 0) return null;
-      if (activeDeviceId) {
-        const match = data.devices.find((d) => d.deviceId === activeDeviceId);
-        if (match) return match;
+    function renderAlerts(alerts) {
+      const el = document.getElementById('alertsList');
+      document.getElementById('alertCountBadge').textContent = `${alerts.length} ${alerts.length === 1 ? 'event' : 'events'}`;
+      if (alerts.length === 0) {
+        el.innerHTML = '<div class="empty">No alerts raised yet.</div>';
+        return;
       }
-      activeDeviceId = data.devices[0].deviceId;
-      return data.devices[0];
+      el.innerHTML = [...alerts]
+        .reverse()
+        .slice(0, 30)
+        .map(
+          (a) => `<div class="inc ${esc(a.severity)}">
+            <div class="inc-top"><span>${esc(a.type)}</span><span title="${esc(a.time)}">${esc(localTime(a.time))}</span></div>
+            <div class="inc-msg">${esc(a.message.replace(/^\[CryoPulse\]\s*/, ''))}</div>
+          </div>`
+        )
+        .join('');
+    }
+
+    function renderTable(items, minC, maxC) {
+      const filtered = [...items].reverse().filter((r) => {
+        if (activeFilter === 'live') return !r.buffered;
+        if (activeFilter === 'buffered') return r.buffered;
+        if (activeFilter === 'fault') return !r.sensorOk;
+        return true;
+      });
+      document.getElementById('logSummary').textContent = `${filtered.length} shown · ${items.length} total readings`;
+
+      const body = document.getElementById('readingsBody');
+      if (filtered.length === 0) {
+        body.innerHTML = '<tr><td colspan="5" class="empty">No matching readings.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = filtered
+        .slice(0, 50)
+        .map((r) => {
+          const out = r.sensorOk && (r.tempC < minC || r.tempC > maxC);
+          let checkHtml = '<span class="pill safe">Safe</span>';
+          if (!r.sensorOk) {
+            checkHtml = `<span class="pill crit">Fault</span>${r.faultReason ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(r.faultReason)}</div>` : ''}`;
+          } else if (r.buffered) {
+            checkHtml = '<span class="pill warn">Buffered (history only)</span>';
+          } else if (out) {
+            const diff = r.tempC > maxC ? `+${(r.tempC - maxC).toFixed(1)}°C` : `${(r.tempC - minC).toFixed(1)}°C`;
+            checkHtml = `<span class="pill crit">Out of range (${diff})</span>`;
+          }
+          const extras = [];
+          if (r.onBattery) extras.push('<span class="pill warn" style="margin-left:4px;">Battery</span>');
+          if (r.doorOpen) extras.push('<span class="pill warn" style="margin-left:4px;">Door open</span>');
+          if (r.bufferOverflow) extras.push('<span class="pill crit" style="margin-left:4px;">Buffer overflow</span>');
+          const src = r.simulated
+            ? '<span class="pill neutral">SIM</span>'
+            : '<span class="pill safe">HARDWARE</span>';
+          return `<tr>
+            <td class="mono" title="${esc(r.time)}"><span style="color:var(--muted)">${esc(localDate(r.time))}</span> ${esc(localTime(r.time))}</td>
+            <td class="mono">${esc(r.deviceId)}</td>
+            <td class="num mono" style="font-weight:700;color:${!r.sensorOk || out ? 'var(--crit)' : 'var(--ink)'}">${r.tempC !== null ? r.tempC.toFixed(1) + '°C' : 'NULL'}</td>
+            <td>${checkHtml}${extras.join('')}</td>
+            <td>${src}</td>
+          </tr>`;
+        })
+        .join('');
     }
 
     function renderAll(data) {
@@ -1388,205 +921,99 @@
       const picker = document.getElementById('devicePicker');
       if (data.devices.length > 1) {
         picker.style.display = 'inline-block';
-        picker.innerHTML = data.devices.map((d) => `<option value="${esc(d.deviceId)}" ${d.deviceId === activeDeviceId ? 'selected' : ''}>${esc(d.deviceId)}</option>`).join('');
+        picker.innerHTML = data.devices
+          .map((d) => `<option value="${esc(d.deviceId)}" ${d.deviceId === activeDeviceId ? 'selected' : ''}>${esc(d.deviceId)}</option>`)
+          .join('');
       } else {
         picker.style.display = 'none';
       }
 
       const dev = getSelectedDevice(data);
-      const devReadings = dev ? data.readings.filter((r) => r.deviceId === dev.deviceId) : data.readings;
-      const devAlerts = dev ? data.alerts.filter((a) => a.deviceId === dev.deviceId) : data.alerts;
-      document.getElementById('deviceBadge').textContent = (dev ? dev.deviceId : 'shop01').slice(0, 2).toUpperCase();
+      const minC = dev && Number.isFinite(Number(dev.minTempC)) ? Number(dev.minTempC) : cfg.minTempC;
+      const maxC = dev && Number.isFinite(Number(dev.maxTempC)) ? Number(dev.maxTempC) : cfg.maxTempC;
+      productPreset = (dev && dev.productLabel && PRESETS[dev.productLabel]) ? dev.productLabel : 'Vaccines';
+      document.getElementById('presetPicker').value = productPreset;
+
+      const devReadings = dev ? data.readings.filter((r) => r.deviceId === dev.deviceId) : [];
+      const devAlerts = dev ? data.alerts.filter((a) => a.deviceId === dev.deviceId) : [];
+      const latestReading = devReadings.length ? devReadings[devReadings.length - 1] : null;
       const temp = dev && typeof dev.lastTempC === 'number' ? dev.lastTempC : null;
       const state = dev ? dev.alertState : 'NORMAL';
-      const isBreach = state === 'HIGH' || state === 'LOW' || state === 'OFFLINE' || state === 'SENSOR_FAULT';
-      const isWarn = !isBreach && temp !== null && (temp > cfg.maxTempC || temp < cfg.minTempC);
+      const isAlert = state === 'HIGH' || state === 'LOW' || state === 'OFFLINE' || state === 'SENSOR_FAULT';
+      const isWatch = !isAlert && temp !== null && (temp < minC || temp > maxC);
 
-      document.body.classList.toggle('state-breach', isBreach);
-      document.body.classList.toggle('state-warn', isWarn);
+      const exportBtn = document.getElementById('btnExport');
+      exportBtn.disabled = devReadings.length === 0;
+      exportBtn.title = devReadings.length === 0 ? 'No readings to export yet' : `Download ${devReadings.length} readings as CSV`;
 
-      document.getElementById('devName').textContent = dev ? dev.deviceId : 'shop01';
-      document.getElementById('bigTemp').textContent = temp !== null ? temp.toFixed(1) : '--.-';
-      document.getElementById('chapTemp').innerHTML = `${temp !== null ? temp.toFixed(1) : '--.-'}<span>°C</span>`;
-      document.getElementById('chapBand').innerHTML = `${cfg.minTempC}–${cfg.maxTempC}<span>°C</span>`;
-      document.getElementById('chapOff').innerHTML = `${cfg.offlineAfterMin.toFixed(1)}<span>min</span>`;
+      const banner = document.getElementById('statusBanner');
+      const badge = document.getElementById('statusBadge');
+      const msg = document.getElementById('statusMsg');
 
-      document.getElementById('subMin').innerHTML = `${cfg.minTempC.toFixed(1)}<span>°C</span>`;
-      document.getElementById('subMax').innerHTML = `${cfg.maxTempC.toFixed(1)}<span>°C</span>`;
-      document.getElementById('subBreach').innerHTML = `${cfg.breachDelayMin}<span>min</span>`;
-      document.getElementById('subEsc').innerHTML = `${cfg.stillUnsafeMin}<span>min</span>`;
-
-      const pill = document.getElementById('deltaPill');
-      const note = document.getElementById('readoutNote');
-      const probeBadge = document.getElementById('probeNodeBadge');
-
-      if (!dev) {
-        pill.textContent = 'STANDBY';
-        pill.className = 'delta-pill';
-        note.textContent = 'Waiting for DS18B20 probe or simulator reading.';
-        probeBadge.textContent = 'Standby';
-        probeBadge.className = 'node-pill p-cyan';
-      } else if (isBreach) {
-        pill.textContent = state.replace('_', ' ');
-        pill.className = 'delta-pill crit';
-        note.textContent = `Incident active — last live reading ${shortUtc(dev.lastSeen)} UTC.`;
-        probeBadge.textContent = state === 'OFFLINE' ? 'Silent' : state === 'SENSOR_FAULT' ? 'Fault' : `${temp !== null ? temp.toFixed(1) : '—'}°C`;
-        probeBadge.className = 'node-pill p-crit';
-      } else if (isWarn) {
-        pill.textContent = temp > cfg.maxTempC ? `+${(temp - cfg.maxTempC).toFixed(1)}°C WARM` : `${(temp - cfg.minTempC).toFixed(1)}°C COLD`;
-        pill.className = 'delta-pill warn';
-        note.textContent = `Outside band — confirming for ${cfg.breachDelayMin}m delay before alerting.`;
-        probeBadge.textContent = `${temp.toFixed(1)}°C`;
-        probeBadge.className = 'node-pill p-amber';
+      if (!dev || (!isAlert && temp === null)) {
+        banner.className = 'card status-banner IDLE';
+        badge.className = 'status-badge IDLE';
+        badge.textContent = dev ? 'NO VALID DATA' : 'NO DATA';
+        msg.textContent = dev ? 'Waiting for first valid temperature reading.' : 'Waiting for first reading from ESP32 probe or simulator.';
+      } else if (isAlert) {
+        banner.className = 'card status-banner ALERT';
+        badge.className = 'status-badge ALERT';
+        badge.textContent = state.replace('_', ' ');
+        msg.textContent =
+          state === 'OFFLINE' ? `No live reading for over ${cfg.offlineAfterMin} min. Check power or Wi-Fi.` :
+          state === 'SENSOR_FAULT' ? 'Probe returned an invalid reading. Check GPIO 4 and 4.7 kΩ resistor.' :
+          `Sustained unsafe temperature for ${productPreset.toLowerCase()}. Check the fridge now.`;
+      } else if (isWatch) {
+        banner.className = 'card status-banner WATCH';
+        badge.className = 'status-badge WATCH';
+        badge.textContent = 'WATCHING';
+        msg.textContent = `Outside ${minC}–${maxC}°C — waiting ${cfg.breachDelayMin} min before alerting to avoid false door-open alarms.`;
       } else {
-        pill.textContent = `SAFE ${cfg.minTempC}–${cfg.maxTempC}°C`;
-        pill.className = 'delta-pill safe';
-        note.textContent = `Fridge steady · last seen ${shortUtc(dev.lastSeen)} UTC.`;
-        probeBadge.textContent = `${temp !== null ? temp.toFixed(1) : '—'}°C`;
-        probeBadge.className = 'node-pill p-emerald';
+        banner.className = 'card status-banner SAFE';
+        badge.className = 'status-badge SAFE';
+        badge.textContent = 'SAFE';
+        msg.textContent = `${productPreset} fridge is inside ${minC}–${maxC}°C.`;
       }
 
-      document.getElementById('dbNodeBadge').textContent = `${data.readings.length} rows`;
-      document.getElementById('snsNodeBadge').textContent = `${data.alerts.length} sent`;
-      document.getElementById('lambdaNodeBadge').textContent = `${cfg.breachDelayMin}m rule`;
+      const hwFlags = [];
+      if (latestReading?.onBattery || dev?.onBatteryAlertSent) hwFlags.push('<span class="pill warn">ON BATTERY BACKUP</span>');
+      if (latestReading?.doorOpen) hwFlags.push('<span class="pill warn">DOOR OPEN</span>');
+      if (latestReading?.bufferOverflow) hwFlags.push('<span class="pill crit">BUFFER OVERFLOW DETECTED</span>');
+      document.getElementById('hwFlags').innerHTML = hwFlags.join('');
 
-      const bell = document.getElementById('bellBadge');
-      bell.textContent = data.alerts.length;
-      bell.classList.toggle('show', data.alerts.length > 0);
+      document.getElementById('kpiTemp').textContent = temp !== null ? temp.toFixed(1) : '--.-';
+      document.getElementById('metaLine').textContent = `${dev ? dev.deviceId : 'shop01'} · ${productPreset}`;
+      document.getElementById('kvLastSeen').textContent = dev ? localTime(dev.lastSeen) : '—';
+      document.getElementById('kvLastSeen').title = dev?.lastSeen ? `${dev.lastSeen} UTC` : '';
+      document.getElementById('kvDelays').textContent = `${cfg.breachDelayMin}m / ${cfg.offlineAfterMin}m`;
+      document.getElementById('kvAlerts').textContent = String(devAlerts.length);
 
-      // Meters
-      const total = data.readings.length;
-      const validCount = data.readings.filter((r) => r.sensorOk).length;
-      const inRangeCount = data.readings.filter((r) => r.sensorOk && r.tempC >= cfg.minTempC && r.tempC <= cfg.maxTempC).length;
-      const bufCount = data.readings.filter((r) => r.buffered).length;
+      const valid = devReadings.filter((r) => r.sensorOk);
+      const inBand = valid.filter((r) => r.tempC >= minC && r.tempC <= maxC);
+      document.getElementById('kvCompliance').textContent = valid.length ? `${Math.round((inBand.length / valid.length) * 100)}%` : '—';
 
-      const compPct = validCount ? Math.round((inRangeCount / validCount) * 100) : 0;
-      const healthPct = total ? Math.round((validCount / total) * 100) : 100;
-
-      const m1Bar = document.getElementById('m1Bar');
-      m1Bar.style.width = `${Math.max(6, compPct)}%`;
-      m1Bar.className = `meter-fill ${validCount && compPct < 50 ? 'f-crit' : 'f-cyan'}`;
-      document.getElementById('m1Val').textContent = validCount ? `${compPct}%` : '—';
-      document.getElementById('m1Sub').textContent = `${inRangeCount}/${validCount} readings in ${cfg.minTempC}–${cfg.maxTempC}°C`;
-
-      document.getElementById('m2Bar').style.width = `${Math.min(100, Math.max(6, (bufCount / 60) * 100 + 8))}%`;
-      document.getElementById('m2Val').textContent = `${bufCount}/60`;
-      document.getElementById('m2Sub').textContent = 'History only · no false live alerts';
-
-      const m3Bar = document.getElementById('m3Bar');
-      m3Bar.style.width = `${healthPct}%`;
-      m3Bar.className = `meter-fill ${healthPct < 100 ? 'f-crit' : 'f-emerald'}`;
-      document.getElementById('m3Val').textContent = `${healthPct}%`;
-      document.getElementById('m3Sub').textContent = `GPIO 4 · ${validCount}/${total || 0} valid readings`;
-
-      const m4Bar = document.getElementById('m4Bar');
-      m4Bar.style.width = `${Math.min(100, Math.max(8, data.alerts.length * 18))}%`;
-      m4Bar.className = `meter-fill ${isBreach ? 'f-crit' : 'f-amber'}`;
-      document.getElementById('m4Val').textContent = `${data.alerts.length} sent`;
-      document.getElementById('m4Sub').textContent = data.notifiers.telegram ? 'Telegram bot live' : 'Console mock · add Telegram in .env';
-
-      renderChart(devReadings, cfg.minTempC, cfg.maxTempC);
-      updateGlassCard({ ...data, devices: dev ? [dev] : [], readings: devReadings, alerts: devAlerts });
-      if (openDrawerName) renderDrawerContent(openDrawerName);
-    }
-
-    function openDrawer(name) {
-      openDrawerName = name;
-      document.getElementById('drawerBg').classList.add('open');
-      renderDrawerContent(name);
-    }
-
-    function closeDrawer() {
-      openDrawerName = null;
-      document.getElementById('drawerBg').classList.remove('open');
-    }
-
-    function renderDrawerContent(name) {
-      const titleEl = document.getElementById('drawerTitle');
-      const bodyEl = document.getElementById('drawerBody');
-      const data = lastSummary || { readings: [], alerts: [], devices: [] };
-
-      if (name === 'history') {
-        titleEl.textContent = `Temperature Log Sheet (${data.readings.length})`;
-        const list = [...data.readings].reverse().filter((r) => {
-          if (activeFilter === 'live') return !r.buffered;
-          if (activeFilter === 'buffered') return r.buffered;
-          if (activeFilter === 'fault') return !r.sensorOk;
-          return true;
-        });
-        bodyEl.innerHTML = `
-          <div class="filter-row">
-            ${['all', 'live', 'buffered', 'fault'].map((f) => `<button class="chip-btn ${activeFilter === f ? 'active' : ''}" onclick="activeFilter='${f}';renderDrawerContent('history')">${f.toUpperCase()}</button>`).join('')}
-          </div>
-          <table>
-            <thead><tr><th>Time (UTC)</th><th>Temp</th><th>Status</th><th>Source</th></tr></thead>
-            <tbody>
-              ${list.length === 0 ? '<tr><td colspan="4" style="color:var(--ink-mute);text-align:center;padding:24px;">No readings yet.</td></tr>' : list.slice(0, 60).map((r) => {
-                const out = r.sensorOk && (r.tempC < cfg.minTempC || r.tempC > cfg.maxTempC);
-                const badge = !r.sensorOk ? `<span class="tag bad" title="${esc(r.faultReason || 'Invalid reading')}">FAULT</span>` : r.buffered ? '<span class="tag buf">BUFFERED</span>' : out ? '<span class="tag bad">OUT OF RANGE</span>' : '<span class="tag ok">SAFE</span>';
-                return `<tr><td>${esc(r.time)}</td><td>${r.tempC !== null ? r.tempC.toFixed(1) + '°C' : 'NULL'}</td><td>${badge}${!r.sensorOk && r.faultReason ? `<div style="font-size:10px;color:var(--ink-mute);margin-top:2px;">${esc(r.faultReason)}</div>` : ''}</td><td>${r.simulated ? '<span class="tag sim">SIM</span>' : '<span class="tag ok">HARDWARE</span>'}</td></tr>`;
-              }).join('')}
-            </tbody>
-          </table>`;
-      } else if (name === 'incidents') {
-        titleEl.textContent = `Incident Log (${data.alerts.length})`;
-        bodyEl.innerHTML = data.alerts.length === 0
-          ? '<p style="color:var(--ink-mute)">No incidents raised yet.</p>'
-          : [...data.alerts].reverse().map((a) => `
-              <div class="inc-item">
-                <div class="inc-top">
-                  <span style="color:${a.severity === 'CRITICAL' ? 'var(--crit)' : a.severity === 'WARNING' ? 'var(--amber)' : 'var(--emerald)'}; font-weight:700;">${esc(a.type)}</span>
-                  <span style="color:var(--ink-mute)">${esc(a.time)}</span>
-                </div>
-                <div style="font-size:12.5px; color:rgba(235,246,255,0.9)">${esc(a.message.replace(/^\[CryoPulse\]\s*/, ''))}</div>
-              </div>`).join('');
-      } else if (name === 'bench') {
-        titleEl.textContent = 'Fridge Test Bench (Simulated Readings)';
-        bodyEl.innerHTML = `
-          <div class="bench-grid">
-            <button class="bench-card" onclick="sendDemo(4.6)"><strong>Safe 4.6°C</strong><span>Inside 2–8°C band</span></button>
-            <button class="bench-card" onclick="sendDemo(11.4, false, 5)"><strong>Warm 11.4°C (+5m)</strong><span>Click twice for HIGH alert</span></button>
-            <button class="bench-card" onclick="sendDemo(0.4, false, 5)"><strong>Freeze 0.4°C (+5m)</strong><span>Click twice for LOW alert</span></button>
-            <button class="bench-card" onclick="sendDemo(-127.0, false, 0, false)"><strong>Probe Fault</strong><span>DS18B20 -127°C sentinel</span></button>
-            <button class="bench-card" onclick="sendDemo(13.8, true, 0)"><strong>Wi-Fi Backfill</strong><span>Buffered, zero live alerts</span></button>
-            <button class="bench-card" onclick="checkOffline()"><strong>Power Cut / Silent</strong><span>Advance +10m offline sweep</span></button>
-            <button class="bench-card" onclick="resetDemo(); closeDrawer()"><strong>Reset Demo</strong><span>Clear all rows &amp; alerts</span></button>
-          </div>`;
-      } else if (name === 'rules') {
-        titleEl.textContent = 'Cold-Chain Alert Rules';
-        bodyEl.innerHTML = `
-          <div class="filter-row">
-            ${['Vaccines', 'Milk Booth', 'Pharmacy'].map((p) => `<button class="chip-btn ${productPreset === p ? 'active' : ''}" onclick="setPreset('${p}')">${p}</button>`).join('')}
-          </div>
-          <table>
-            <thead><tr><th>Condition</th><th>Rule</th><th>Action</th></tr></thead>
-            <tbody>
-              <tr><td>High temperature</td><td>Above ${cfg.maxTempC}°C for ${cfg.breachDelayMin} min</td><td><span class="tag bad">ALERT</span></td></tr>
-              <tr><td>Too cold</td><td>Below ${cfg.minTempC}°C for ${cfg.breachDelayMin} min</td><td><span class="tag bad">ALERT</span></td></tr>
-              <tr><td>Device silent</td><td>No live reading for ${cfg.offlineAfterMin} min</td><td><span class="tag bad">OFFLINE</span></td></tr>
-              <tr><td>Still unsafe</td><td>No recovery ${cfg.stillUnsafeMin} min post-alert</td><td><span class="tag buf">ESCALATE</span></td></tr>
-              <tr><td>Sensor fault</td><td>Invalid probe (-127°C / 85°C)</td><td><span class="tag bad">FAULT</span></td></tr>
-              <tr><td>Recovery</td><td>Back within ${cfg.minTempC}–${cfg.maxTempC}°C</td><td><span class="tag ok">ALL CLEAR</span></td></tr>
-              <tr><td>Late backfill</td><td>buffered: true after outage</td><td><span class="tag sim">HISTORY ONLY</span></td></tr>
-            </tbody>
-          </table>`;
-      } else if (name === 'wiring') {
-        titleEl.textContent = 'ESP32 + DS18B20 Wiring Reference';
-        bodyEl.innerHTML = `
-          <div class="wire-box">DS18B20 Red    (VCC)  ──► ESP32 3V3   (do NOT use 5V)
-DS18B20 Black  (GND)  ──► ESP32 GND
-DS18B20 Yellow (DATA) ──► ESP32 GPIO 4
-4.7 kΩ resistor       ──► between GPIO 4 and 3V3  (REQUIRED)
-Optional door switch  ──► GPIO 18 and GND</div>
-          <table>
-            <thead><tr><th>File</th><th>Purpose</th></tr></thead>
-            <tbody>
-              <tr><td>firmware/probe-test/probe-test.ino</td><td>Serial Monitor (115200) bench test</td></tr>
-              <tr><td>firmware/cryopulse-local-wifi/cryopulse-local-wifi.ino</td><td>Live Wi-Fi → this dashboard (no AWS)</td></tr>
-              <tr><td>firmware/cryopulse-esp32/cryopulse-esp32.ino</td><td>TLS MQTT (8883) → AWS IoT Core</td></tr>
-            </tbody>
-          </table>`;
+      const confirmBar = document.getElementById('confirmBar');
+      if (dev && dev.breachStartTime && dev.lastSeen && (isWatch || state === 'HIGH' || state === 'LOW')) {
+        const elapsed = Math.max(0, (Date.parse(dev.lastSeen) - Date.parse(dev.breachStartTime)) / 60000);
+        const pct = Math.min(100, (elapsed / Math.max(1, cfg.breachDelayMin)) * 100);
+        confirmBar.classList.add('show');
+        document.getElementById('confirmLabel').textContent = isAlert ? 'Alert sent (1 per incident)' : 'Confirming breach';
+        document.getElementById('confirmTime').textContent = `${Math.min(elapsed, cfg.breachDelayMin).toFixed(1)} / ${cfg.breachDelayMin} min`;
+        document.getElementById('confirmFill').style.width = `${pct}%`;
+      } else {
+        confirmBar.classList.remove('show');
       }
+
+      updateGauge(temp, minC, maxC);
+      renderChart(devReadings, minC, maxC);
+      renderAlerts(devAlerts);
+      renderTable(devReadings, minC, maxC);
+
+      document.getElementById('simClockInfo').textContent = `Sim clock: ${localTime(new Date(simClockMs).toISOString())}`;
+      document.getElementById('notifierInfo').textContent = data.notifiers.telegram
+        ? 'Alerts: console log + Telegram bot active'
+        : 'Alerts: console log (optional Telegram token in .env)';
+      document.getElementById('updatedAt').textContent = `Updated ${new Date().toLocaleTimeString()}`;
     }
 
     async function loadSummary() {
@@ -1621,20 +1048,68 @@ Optional door switch  ──► GPIO 18 and GND</div>
       await loadSummary();
     }
 
-    async function resetDemo() {
-      simClockMs = Date.now();
-      await fetch('/api/reset', { method: 'POST' });
-      await loadSummary();
+    function exportCsv() {
+      if (!lastSummary || lastSummary.readings.length === 0) return;
+      const devId = activeDeviceId || 'shop01';
+      const rows = [['deviceId', 'time_utc', 'tempC', 'sensorOk', 'faultReason', 'buffered', 'simulated']];
+      for (const r of lastSummary.readings.filter((x) => x.deviceId === devId)) {
+        rows.push([r.deviceId, r.time, r.tempC ?? '', r.sensorOk, r.faultReason ?? '', r.buffered, r.simulated]);
+      }
+      const csv = rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cryopulse-${devId}-log.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
+
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.dataset.filter;
+        if (lastSummary) {
+          const dev = getSelectedDevice(lastSummary);
+          renderTable(dev ? lastSummary.readings.filter((r) => r.deviceId === dev.deviceId) : [], cfg.minTempC, cfg.maxTempC);
+        }
+      });
+    });
 
     document.getElementById('devicePicker').onchange = (e) => {
       activeDeviceId = e.target.value;
       if (lastSummary) renderAll(lastSummary);
     };
-
+    document.getElementById('presetPicker').onchange = async (e) => {
+      productPreset = e.target.value;
+      const preset = PRESETS[productPreset] || PRESETS.Vaccines;
+      await fetch('/api/device-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId: activeDeviceId || 'shop01',
+          productLabel: productPreset,
+          minTempC: preset.minTempC,
+          maxTempC: preset.maxTempC,
+        }),
+      });
+      await loadSummary();
+    };
+    document.getElementById('btnExport').onclick = exportCsv;
     document.getElementById('toggleAuto').onclick = (e) => {
       autoRefresh = !autoRefresh;
+      e.currentTarget.textContent = autoRefresh ? 'Live (3s)' : 'Paused';
       e.currentTarget.classList.toggle('active', autoRefresh);
+      document.getElementById('liveDot').classList.toggle('paused', !autoRefresh);
+    };
+    document.getElementById('btnReset').onclick = async () => {
+      simClockMs = Date.now();
+      activeDeviceId = null;
+      productPreset = 'Vaccines';
+      document.getElementById('presetPicker').value = 'Vaccines';
+      await fetch('/api/reset', { method: 'POST' });
+      await loadSummary();
     };
 
     loadSummary().catch(() => {});

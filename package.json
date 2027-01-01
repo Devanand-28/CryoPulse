@@ -7,6 +7,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "test": "node simulator/run-scenarios.js && node simulator/test-lambda.js",
     "sim:local": "node simulator/fake-sensor.js --mode local",
     "sim:aws": "node simulator/fake-sensor.js --mode aws",
     "sim:scenario": "node simulator/run-scenarios.js",

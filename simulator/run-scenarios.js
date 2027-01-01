@@ -213,6 +213,24 @@ function run() {
     assert.equal(res.savedRecord.expiresAt, expected);
   });
 
+  test('16. Out-of-order live reading saves to history without rewinding lastSeen/lastTempC', () => {
+    const fresh = evaluateReading(createInitialDeviceState('shop01'), {
+      deviceId: 'shop01',
+      time: atMin(baseMs, 20),
+      tempC: 4.8,
+    });
+    const stale = evaluateReading(fresh.nextState, {
+      deviceId: 'shop01',
+      time: atMin(baseMs, 5),
+      tempC: 14.0,
+    });
+    assert.equal(stale.skippedLiveChecks, true);
+    assert.equal(stale.savedRecord.outOfOrder, true);
+    assert.equal(stale.alerts.length, 0);
+    assert.equal(stale.nextState.lastSeen, atMin(baseMs, 20));
+    assert.equal(stale.nextState.lastTempC, 4.8);
+  });
+
   console.log(`\nAll ${results.length}/${results.length} CryoPulse scenarios passed.`);
 }
 

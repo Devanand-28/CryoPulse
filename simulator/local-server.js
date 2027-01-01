@@ -38,20 +38,35 @@ function loadState() {
   }
 }
 
+let saveInFlight = false;
+let saveQueued = false;
+
 function saveState() {
-  try {
-    fs.mkdirSync(dataDir, { recursive: true });
-    fs.writeFileSync(
-      stateFile,
-      JSON.stringify({
-        devices: [...devices.values()],
-        readings: readings.slice(-2000),
-        alerts: alertsLog.slice(-500),
-      })
-    );
-  } catch (err) {
-    console.warn(`[PERSIST] Could not save state.json: ${err.message}`);
+  if (saveInFlight) {
+    saveQueued = true;
+    return;
   }
+  saveInFlight = true;
+  const payload = JSON.stringify({
+    devices: [...devices.values()],
+    readings: readings.slice(-2000),
+    alerts: alertsLog.slice(-500),
+  });
+  fs.mkdir(dataDir, { recursive: true }, (dirErr) => {
+    if (dirErr) {
+      saveInFlight = false;
+      console.warn(`[PERSIST] Could not create data dir: ${dirErr.message}`);
+      return;
+    }
+    fs.writeFile(stateFile, payload, (err) => {
+      saveInFlight = false;
+      if (err) console.warn(`[PERSIST] Could not save state.json: ${err.message}`);
+      if (saveQueued) {
+        saveQueued = false;
+        saveState();
+      }
+    });
+  });
 }
 
 function isAuthorized(req) {
@@ -148,6 +163,47 @@ const server = http.createServer(async (req, res) => {
       saveState();
       console.log('[RESET] Cleared all readings, devices, and alerts.');
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/device-config') {
+      if (!isAuthorized(req)) {
+        sendJson(res, 401, { error: 'Unauthorized: missing or invalid x-api-key' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const deviceId = body.deviceId || 'shop01';
+      const minTempC = Number(body.minTempC);
+      const maxTempC = Number(body.maxTempC);
+      if (
+        !Number.isFinite(minTempC) ||
+        !Number.isFinite(maxTempC) ||
+        minTempC < -55 ||
+        maxTempC > 125 ||
+        minTempC >= maxTempC
+      ) {
+        sendJson(res, 400, { error: 'Valid minTempC < maxTempC within DS18B20 range (-55 to 125°C) required' });
+        return;
+      }
+      const prev =
+        devices.get(deviceId) ||
+        createInitialDeviceState(deviceId, {
+          minTempC: config.minTempC,
+          maxTempC: config.maxTempC,
+          breachDelayMin: config.breachDelayMin,
+          stillUnsafeMin: config.stillUnsafeMin,
+          offlineAfterMin: config.offlineAfterMin,
+        });
+      const updated = {
+        ...prev,
+        minTempC,
+        maxTempC,
+        productLabel: body.productLabel || prev.productLabel || 'Vaccines',
+        version: (Number.isInteger(prev.version) ? prev.version : 0) + 1,
+      };
+      devices.set(deviceId, updated);
+      saveState();
+      sendJson(res, 200, { ok: true, device: updated });
       return;
     }
 
