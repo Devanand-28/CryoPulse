@@ -699,6 +699,9 @@ Sketches:
     // Pass ?api=https://xxxx.execute-api.ap-southeast-2.amazonaws.com to read directly from live AWS!
     const API_BASE = (new URLSearchParams(window.location.search).get('api') || '').replace(/\/+$/, '');
     const apiUrl = (p) => `${API_BASE}${p}`;
+    const POLL_MS = API_BASE ? 15000 : 3000;
+    const POLL_LABEL = API_BASE ? 'Live (15s)' : 'Live (3s)';
+    document.getElementById('toggleAuto').textContent = POLL_LABEL;
 
     const PRESETS = {
       Vaccines: { minTempC: 2.0, maxTempC: 8.0 },
@@ -1030,7 +1033,18 @@ Sketches:
 
     async function loadSummary() {
       const res = await fetch(apiUrl('/api/summary'));
-      renderAll(await res.json());
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      document.getElementById('liveDot').style.background = '';
+      document.getElementById('liveDot').classList.toggle('paused', !autoRefresh);
+      renderAll(data);
+    }
+
+    function handlePollError(err) {
+      document.getElementById('liveDot').style.background = '#b91c1c';
+      document.getElementById('updatedAt').textContent = `Connection lost (${err.message}) — retrying...`;
     }
 
     async function sendDemo(tempC, buffered = false, addMinutes = 0, sensorOk = true) {
@@ -1140,7 +1154,7 @@ Sketches:
     document.getElementById('btnExport').onclick = exportCsv;
     document.getElementById('toggleAuto').onclick = (e) => {
       autoRefresh = !autoRefresh;
-      e.currentTarget.textContent = autoRefresh ? 'Live (3s)' : 'Paused';
+      e.currentTarget.textContent = autoRefresh ? POLL_LABEL : 'Paused';
       e.currentTarget.classList.toggle('active', autoRefresh);
       document.getElementById('liveDot').classList.toggle('paused', !autoRefresh);
     };
@@ -1153,10 +1167,10 @@ Sketches:
       await loadSummary();
     };
 
-    loadSummary().catch(() => {});
+    loadSummary().catch(handlePollError);
     setInterval(() => {
-      if (autoRefresh) loadSummary().catch(() => {});
-    }, 3000);
+      if (autoRefresh) loadSummary().catch(handlePollError);
+    }, POLL_MS);
   </script>
 </body>
 </html>
