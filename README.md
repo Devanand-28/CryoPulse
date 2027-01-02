@@ -71,6 +71,7 @@ http://localhost:3001/?api=https://padcs6sjgg.execute-api.ap-southeast-2.amazona
 
 ## Quick Links
 
+- Judge prep, BOM & shop-visit script: [docs/JUDGE_PREP.md](docs/JUDGE_PREP.md)
 - Teammate hardware handoff guide: [docs/TEAM_HANDOFF.md](docs/TEAM_HANDOFF.md)
 - Full design, schemas & alert rules: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Hardware parts, pinout & safety checks: [docs/HARDWARE_WIRING.md](docs/HARDWARE_WIRING.md)

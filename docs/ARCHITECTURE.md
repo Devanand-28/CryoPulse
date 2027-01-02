@@ -17,11 +17,15 @@ This document captures the full specification from the **CryoPulse proposal** pl
                                            └── Sends alert    ──▶ [Amazon SNS (Email)]
 
 [EventBridge: every 1 min] ──▶ [Lambda: check-offline]
-                                 ├── Scans lastSeen ──▶ [DynamoDB: CryoPulseDevices]
-                                 └── Sends offline  ──▶ [Amazon SNS (Email)]
+                                 ├── Scans lastServerSeen ──▶ [DynamoDB: CryoPulseDevices]
+                                 ├── Saves history        ──▶ [DynamoDB: CryoPulseAlertsHistory (90d TTL)]
+                                 └── Sends offline        ──▶ [Amazon SNS / optional Telegram]
 
-[Web Dashboard (S3/CloudFront + Cognito)] ──▶ [API Gateway] ──▶ [Lambda: api] ──▶ [DynamoDB]
+[Web Dashboard (local / ?api=URL)] ──▶ [HTTP API Gateway v2] ──▶ [Lambda: api] ──▶ [DynamoDB (3 tables)]
 ```
+
+> **Live deployment region:** **`ap-southeast-2` (Sydney)** *(AWS Free Project SCP restricts `ap-south-1`).*  
+> **Protected writes:** `POST /api/device-config` requires `x-api-key` matching `ADMIN_API_KEY` and uses optimistic locking (`version`).
 
 ---
 
@@ -104,6 +108,18 @@ Optional extended fields supported by the simulator & firmware:
 | `alertSentAt` | Attribute | String \| null | When incident alert was sent |
 | `stillUnsafeSent` | Attribute | Boolean | Prevent duplicate 30-min escalations |
 
+### Table 3: `CryoPulseAlertsHistory` (Incident Audit Log)
+| Attribute | Key | Type | Purpose |
+| --- | --- | --- | --- |
+| `deviceId` | **Partition Key (PK)** | String | `"shop01"` |
+| `time` | **Sort Key (SK)** | String (ISO-8601 UTC) | Alert timestamp |
+| `type` | Attribute | String | `HIGH` \| `LOW` \| `OFFLINE` \| `STILL_UNSAFE` \| `SENSOR_FAULT` \| `DOOR_OPEN` \| `DOOR_CLOSED` \| `POWER_CUT` \| `RECOVERY` |
+| `severity` | Attribute | String | `CRITICAL` \| `WARNING` \| `INFO` |
+| `message` | Attribute | String | Human-readable alert text |
+| `expiresAt` | TTL | Number (Unix sec) | 90-day auto-expiry |
+
+> **DynamoDB TTL:** Both `CryoPulseReadings` and `CryoPulseAlertsHistory` auto-expire rows after 90 days via `expiresAt`.
+
 ---
 
 ## 5. Alert Logic Matrix
@@ -119,7 +135,7 @@ Optional extended fields supported by the simulator & firmware:
 | **Sensor fault** | Probe returns no valid reading (`null`, `-127`, etc.) | SNS Sensor fault alert | Yes |
 | **Still unsafe** | No recovery 30 min after first alert | SNS Escalation email | Yes |
 | **Power cut** | Device switches to battery (`onBattery: true`) | SNS Power cut alert | Yes, if hardware added |
-| **Door left open** | Open > 2 min | SNS Door alert | Optional |
+| **Door left open** | Open ≥ 2 min | SNS / Telegram warning + `DOOR_CLOSED` recovery | Yes (with reed switch) |
 | **Rapid rise** | Up 3°C in 5 min | — | Skipped for now (false alarms) |
 
 ---

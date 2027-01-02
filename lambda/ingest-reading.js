@@ -131,6 +131,17 @@ export async function processReadingEvent(event, clients = null, env = process.e
           })
         );
       }
+      if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+        try {
+          await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: alert.message }),
+          });
+        } catch (err) {
+          console.warn('Telegram alert failed:', err.message);
+        }
+      }
     }
   }
 

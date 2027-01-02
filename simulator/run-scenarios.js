@@ -231,6 +231,20 @@ function run() {
     assert.equal(stale.nextState.lastTempC, 4.8);
   });
 
+  test('17. Door left open >= 2 min triggers 1 DOOR_OPEN alert and DOOR_CLOSED on close', () => {
+    let state = createInitialDeviceState('shop01');
+    const d0 = evaluateReading(state, { deviceId: 'shop01', time: atMin(baseMs, 0), tempC: 5.0, doorOpen: true });
+    assert.equal(d0.alerts.length, 0);
+    const d1 = evaluateReading(d0.nextState, { deviceId: 'shop01', time: atMin(baseMs, 1), tempC: 5.8, doorOpen: true });
+    assert.equal(d1.alerts.length, 0);
+    const d2 = evaluateReading(d1.nextState, { deviceId: 'shop01', time: atMin(baseMs, 2), tempC: 6.4, doorOpen: true });
+    assert.deepEqual(d2.alerts.map((a) => a.type), ['DOOR_OPEN']);
+    const d3 = evaluateReading(d2.nextState, { deviceId: 'shop01', time: atMin(baseMs, 3), tempC: 6.9, doorOpen: true });
+    assert.equal(d3.alerts.length, 0); // deduplicated
+    const d4 = evaluateReading(d3.nextState, { deviceId: 'shop01', time: atMin(baseMs, 4), tempC: 5.1, doorOpen: false });
+    assert.deepEqual(d4.alerts.map((a) => a.type), ['DOOR_CLOSED']);
+  });
+
   console.log(`\nAll ${results.length}/${results.length} CryoPulse scenarios passed.`);
 }
 

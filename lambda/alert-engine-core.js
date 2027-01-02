@@ -9,6 +9,7 @@ export const DEFAULT_DEVICE_CONFIG = {
   breachDelayMin: 10,
   stillUnsafeMin: 30,
   offlineAfterMin: 5,
+  doorOpenAlertMin: 2,
 };
 
 /**
@@ -70,6 +71,7 @@ function hydrateState(deviceId, prevState) {
     breachDelayMin: Number.isFinite(Number(prevState.breachDelayMin)) ? Number(prevState.breachDelayMin) : base.breachDelayMin,
     stillUnsafeMin: Number.isFinite(Number(prevState.stillUnsafeMin)) ? Number(prevState.stillUnsafeMin) : base.stillUnsafeMin,
     offlineAfterMin: Number.isFinite(Number(prevState.offlineAfterMin)) ? Number(prevState.offlineAfterMin) : base.offlineAfterMin,
+    doorOpenAlertMin: Number.isFinite(Number(prevState.doorOpenAlertMin)) ? Number(prevState.doorOpenAlertMin) : base.doorOpenAlertMin,
     version: Number.isInteger(prevState.version) ? prevState.version : 0,
   };
 }
@@ -82,6 +84,7 @@ export function createInitialDeviceState(deviceId, overrides = {}) {
     breachDelayMin: overrides.breachDelayMin ?? DEFAULT_DEVICE_CONFIG.breachDelayMin,
     stillUnsafeMin: overrides.stillUnsafeMin ?? DEFAULT_DEVICE_CONFIG.stillUnsafeMin,
     offlineAfterMin: overrides.offlineAfterMin ?? DEFAULT_DEVICE_CONFIG.offlineAfterMin,
+    doorOpenAlertMin: overrides.doorOpenAlertMin ?? DEFAULT_DEVICE_CONFIG.doorOpenAlertMin,
     lastSeen: null,
     lastServerSeen: null,
     lastTempC: null,
@@ -91,6 +94,8 @@ export function createInitialDeviceState(deviceId, overrides = {}) {
     alertSentAt: null,
     stillUnsafeSent: false,
     onBatteryAlertSent: false,
+    doorOpenStartTime: null,
+    doorOpenAlertSent: false,
     version: 0,
   };
 }
@@ -172,6 +177,35 @@ export function evaluateReading(prevState, rawReading, options = {}) {
       time,
       message: `[CryoPulse] POWER RESTORED on ${deviceId}: back on mains power at ${time}.`,
     });
+  }
+
+  // Optional magnetic door-switch tracking (alert if left open >= doorOpenAlertMin)
+  if (savedRecord.doorOpen) {
+    if (!state.doorOpenStartTime) {
+      state.doorOpenStartTime = time;
+    } else if (!state.doorOpenAlertSent && minutesBetween(state.doorOpenStartTime, time) >= state.doorOpenAlertMin) {
+      state.doorOpenAlertSent = true;
+      const openMin = minutesBetween(state.doorOpenStartTime, time);
+      alerts.push({
+        type: 'DOOR_OPEN',
+        severity: 'WARNING',
+        deviceId,
+        time,
+        message: `[CryoPulse] DOOR LEFT OPEN on ${deviceId}: open for ${openMin.toFixed(1)} min at ${time}.`,
+      });
+    }
+  } else {
+    state.doorOpenStartTime = null;
+    if (state.doorOpenAlertSent) {
+      state.doorOpenAlertSent = false;
+      alerts.push({
+        type: 'DOOR_CLOSED',
+        severity: 'INFO',
+        deviceId,
+        time,
+        message: `[CryoPulse] DOOR CLOSED on ${deviceId} at ${time}.`,
+      });
+    }
   }
 
   // If device came back from OFFLINE, clear OFFLINE state and reset breach timer
